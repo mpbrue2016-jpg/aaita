@@ -13,6 +13,7 @@
 .hero-photo img{display:block;width:100%;height:auto}
 .hero-photo figcaption{position:absolute;left:12px;bottom:12px;background:rgba(15,19,29,.78);color:#fff;border-radius:999px;padding:.35rem .8rem;font-weight:700;font-size:.85rem;backdrop-filter:blur(6px)}
 .card{border-radius:16px}
+.demobar{background:var(--soft);border-bottom:1px solid var(--line);padding:.4rem 0;font-size:.88rem}.demobar .wrap{flex-wrap:wrap}
 .lei h3{margin-top:0}.lei details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.2rem 1rem;margin-bottom:.6rem}
 .lei summary{cursor:pointer;font-weight:700;padding:.8rem 0;min-height:44px;list-style-position:inside}
 .lei details[open] summary{color:var(--brand)}.lei details p,.lei details li{color:var(--fg)}
@@ -216,7 +217,7 @@ const gradeDe=op=>materiasAll().filter(m=>m.ops[0]==='*'||m.ops.includes(op));
 const aulasDe=op=>gradeDe(op).flatMap(m=>m.aulas);
 const EIXOS={'Psicologia e Ética Profissional':'Comunicação e desenvolvimento profissional','Redação Comercial':'Comunicação e desenvolvimento profissional','Matemática Financeira':'Fundamentos quantitativos e financeiros','Introdução a Administração':'Gestão e empreendedorismo','Gestão Empresarial':'Gestão e empreendedorismo','Administração e Marketing':'Mercado e relacionamento comercial','Administração de Materiais e Produtos':'Logística, materiais e operações','Contabilidade Geral':'Contabilidade e controles','Direito e Legislação':'Legislação e relações de trabalho','Administração Financeira':'Gestão financeira e economia','Economia e Mercado de Capitais':'Gestão financeira e economia','Administração de Recursos Humanos':'Gestão de pessoas'};
 const ORDEM_ADM=Object.keys(EIXOS);
-function migrate(d){d.profs=d.profs||[];
+function migrate(d){d.profs=d.profs||[];if(d.cfg&&d.cfg.demoMode===undefined)d.cfg.demoMode=true;
  if(!d.profDemo){d.profDemo=1;if(!d.users.some(x=>x.email==='professor@demo')){const pid='p-demo';d.profs.push({id:pid,nome:'Professor Demonstração',email:'professor@demo',formacao:'Docente da associação'});const c=d.cursos[0];if(c)c.materias.slice(0,3).forEach(m=>{if(!m.prof)m.prof=pid})}}
  d.profs.forEach(p=>{if(!d.users.some(x=>x.id===p.id))d.users.push({id:p.id,role:'professor',nome:p.nome,email:p.email||'',senha:p.senha||'123'})});d.videos=d.videos||{};d.obs=d.obs||{};d.cursos.forEach(c=>{c.materias.forEach(m=>{if(c.id==='administracao'&&!m.eixo&&EIXOS[m.nome])m.eixo=EIXOS[m.nome];if(m.nome==='Introdução a Administração')m.nome='Introdução à Administração';m.sessoes=m.sessoes||[];m.prof=m.prof||''});
  if(c.id==='administracao'&&c.materias.every(m=>m.eixo)&&!c.ordenado){const o=ORDEM_ADM.map(n=>n==='Introdução a Administração'?'Introdução à Administração':n);c.materias.sort((a,b)=>o.indexOf(a.nome)-o.indexOf(b.nome));c.ordenado=true}});return d}
@@ -298,7 +299,12 @@ function header(u){
   <button data-a="goto" data-s="operacoes">Operações</button>
   ${u?`<button class="btn sm" data-a="painel">Meu painel</button><button data-a="logout">Sair</button>`:`<button class="btn sm" data-a="entrar">Entrar / Cadastrar</button>`}
   <span class="tools"><button data-a="fs" data-d="1" aria-label="Aumentar letras">A+</button><button data-a="fs" data-d="-1" aria-label="Diminuir letras">A-</button><button data-a="contrast" aria-label="Alto contraste">Contraste</button><button data-a="theme" aria-label="Alternar tema claro e escuro">Tema</button></span>
- </nav></div></header>`;
+ </nav></div></header>${demoBar(u)}`;
+}
+function demoBar(u){
+ if(DB.cfg.demoMode===false)return '';
+ const R=[['aluno','Aluno'],['empresa','Empresa'],['professor','Professor'],['diretoria','Diretoria']];
+ return `<div class="demobar" role="region" aria-label="Modo apresentação"><div class="wrap row" style="align-items:center;gap:.5rem"><b>Modo apresentação</b><span class="muted">abra qualquer tela sem senha:</span>${R.map(r=>`<button class="btn ${u&&u.role===r[0]?'':'ghost'} sm" data-a="demover" data-r="${r[0]}">${r[1]}</button>`).join('')}</div></div>`;
 }
 function footer(){return `<footer class="band"><div class="wrap row sp"><span>© A.A.I.T.A & PCD. Protótipo de demonstração: dados salvos apenas neste navegador.</span><span class="row"><button class="btn ghost sm" data-a="lei">Lei do Aprendiz</button><button class="btn ghost sm" data-a="validar">Validar certificado</button></span><span>Acessibilidade: letras ajustáveis, alto contraste e navegação por teclado.</span></div></footer>`}
 
@@ -309,7 +315,8 @@ function footer(){return `<footer class="band"><div class="wrap row sp"><span>©
 /* ================= Dados fictícios de demonstração ================= */
 function demoCard(){
  const n=DB.users.filter(x=>x.demo).length;
- return `<div class="card" style="margin-top:1rem"><h3>Dados fictícios de demonstração</h3><p class="muted" style="margin-top:.4rem">Para apresentar o sistema à diretoria com telas cheias. Cria alunos, empresas e professores inventados (e-mails terminam em @demo, senha 123), com presenças, notas, vagas, dúvidas e mensalidades. Pode remover tudo depois, sem afetar os cadastros reais.</p>
+ return `<div class="card" style="margin-top:1rem"><h3>Modo apresentação</h3><p class="muted" style="margin-top:.4rem">Mostra a barra para abrir qualquer tela (aluno, empresa, professor e diretoria) sem senha e libera as aulas para alunos sem checkout. Desligue antes de usar com pessoas reais.</p><div class="row" style="margin-top:.8rem"><span class="pill ${DB.cfg.demoMode===false?'warn':'ok'}">${DB.cfg.demoMode===false?'Desligado':'Ligado'}</span><button class="btn ghost sm" data-a="demotoggle">${DB.cfg.demoMode===false?'Ligar':'Desligar'}</button></div></div>
+ <div class="card" style="margin-top:1rem"><h3>Dados fictícios de demonstração</h3><p class="muted" style="margin-top:.4rem">Para apresentar o sistema à diretoria com telas cheias. Cria alunos, empresas e professores inventados (e-mails terminam em @demo, senha 123), com presenças, notas, vagas, dúvidas e mensalidades. Pode remover tudo depois, sem afetar os cadastros reais.</p>
  <div class="row" style="margin-top:.8rem">${n?`<span class="pill ok">${n} cadastros fictícios ativos</span><button class="btn ghost sm" data-a="democlear">Remover dados fictícios</button>`:'<button class="btn sm" data-a="demoload">Carregar dados fictícios</button>'}</div></div>`;
 }
 function demoLoad(){
@@ -618,7 +625,7 @@ function alunoPanel(u){
  const aulas=aulasDe(u.operacao),feitas=pres(u.id).filter(p=>aulas.some(a=>a.id===p.aulaId)).length;
  const pc=aulas.length?Math.round(feitas/aulas.length*100):0;
  let c='';
- if(!u.pago&&S.tab!=='checkout')c=`<div class="card"><h3>Associação pendente</h3><p class="muted">As aulas são liberadas para alunos associados. Conclua o checkout para começar.</p><button class="btn sun" style="margin-top:.8rem" data-a="tab" data-t="checkout">Ir para o checkout</button></div>`;
+ if(!u.pago&&S.tab!=='checkout'&&DB.cfg.demoMode===false)c=`<div class="card"><h3>Associação pendente</h3><p class="muted">As aulas são liberadas para alunos associados. Conclua o checkout para começar.</p><button class="btn sun" style="margin-top:.8rem" data-a="tab" data-t="checkout">Ir para o checkout</button></div>`;
  else c={jornada:aJornada,estudo:aEstudo,provas:aProvas,presenca:aPresenca,boletim:u=>boletimHtml(u,false),cert:aCert,duvidas:aDuvidas,vagas:aVagas,checkout:aCheckout}[S.tab](u);
  return `<div class="band"><div class="wrap">
  <div class="panel-head">${av(u)}<div class="who"><div class="eyebrow" style="color:var(--brand)">Painel do aluno · ${opNome(u.operacao)}</div><h2>Olá, ${esc(u.nome.split(' ')[0])}</h2><label class="btn ghost sm" for="p-foto" style="margin-top:.4rem;cursor:pointer">${u.foto?'Trocar foto':'Adicionar foto'}</label><input id="p-foto" type="file" accept="image/*" capture="user" style="position:absolute;opacity:0;width:1px;height:1px"></div>
@@ -1060,6 +1067,8 @@ document.addEventListener('click',e=>{
  else if(a==='pfp'){const i=DB.presencas.findIndex(p=>p.alunoId===t.dataset.al&&p.aulaId===t.dataset.au);if(i>=0)DB.presencas.splice(i,1);else DB.presencas.push({alunoId:t.dataset.al,aulaId:t.dataset.au,data:today(),por:u.id});save();render()}
  else if(a==='demoload'){demoLoad();render();toast('Dados fictícios carregados')}
  else if(a==='democlear'){demoClear();render();toast('Dados fictícios removidos')}
+ else if(a==='demover'){const em={aluno:'aluno@demo',empresa:'empresa@demo',professor:'professor@demo',diretoria:'diretor@demo'}[t.dataset.r];const x=DB.users.find(y=>y.role===t.dataset.r&&y.email===em);if(!x)return toast('Conta de demonstração não encontrada');S.pend=null;S.user=x.id;try{sessionStorage.setItem('aaita-u',x.id)}catch(e){}go('painel',tabIni(x.role))}
+ else if(a==='demotoggle'){DB.cfg.demoMode=DB.cfg.demoMode===false;save();render();toast(DB.cfg.demoMode?'Modo apresentação ligado':'Modo apresentação desligado')}
  else if(a==='fcurso'){S.fc=t.dataset.id||'';render()}
  else if(a==='vergrade'){S.cursoOpen=S.cursoOpen===t.dataset.id?null:t.dataset.id;render()}
  else if(a==='assinar'){const nm=(document.getElementById('ct-nome')||{}).value.trim(),cp=(document.getElementById('ct-cpf')||{}).value.trim();if(!nm||cp.replace(/\D/g,'').length!==11){S.err='Informe o nome e um CPF com 11 números do representante legal.';return render()}if(!document.getElementById('ct-ok').checked){S.err='Marque que leu e concorda com o contrato.';return render()}const em=new Date().toISOString();u.ass={nome:nm,cpf:cp,em,cod:hcod(u.id+nm+cp+em)};S.err='';save();render();toast('Contrato assinado')}
