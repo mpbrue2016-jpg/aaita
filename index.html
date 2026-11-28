@@ -167,7 +167,7 @@ th{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut
 footer{padding-block:2rem;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
 .row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
 .sp{justify-content:space-between}
-@media (max-width:820px){.hero .wrap,.simbox{grid-template-columns:1fr}.brand small{display:none}nav.main{margin-left:0;width:100%;justify-content:flex-start}nav.main button{padding:.35rem .5rem}}
+@media (max-width:820px){.hero .wrap,.simbox{grid-template-columns:1fr}.brand small{display:none}nav.main{margin-left:0;width:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:.2rem}nav.main button{padding:.35rem .5rem;white-space:nowrap;flex:none}nav.main .tools{display:flex;flex:none}nav.main button.btn{order:-1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
