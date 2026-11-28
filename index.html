@@ -281,6 +281,7 @@ function render(){
  if(S.page==='home')body=home();
  else if(S.page==='lei')body=leiPage();
  else if(S.page==='cursos')body=cursosPage();
+ else if(S.page==='validar')body=validarPage();
  else if(S.page==='entrar')body=auth();
  else if(S.page==='painel'&&u)body=u.role==='aluno'?alunoPanel(u):u.role==='empresa'?empresaPanel(u):u.role==='professor'?profPanel(u):dirPanel(u);
  else body=auth();
@@ -299,14 +300,35 @@ function header(u){
   <span class="tools"><button data-a="fs" data-d="1" aria-label="Aumentar letras">A+</button><button data-a="fs" data-d="-1" aria-label="Diminuir letras">A-</button><button data-a="contrast" aria-label="Alto contraste">Contraste</button><button data-a="theme" aria-label="Alternar tema claro e escuro">Tema</button></span>
  </nav></div></header>`;
 }
-function footer(){return `<footer class="band"><div class="wrap row sp"><span>© A.A.I.T.A & PCD. Protótipo de demonstração: dados salvos apenas neste navegador.</span><button class="btn ghost sm" data-a="lei">Lei do Aprendiz</button><span>Acessibilidade: letras ajustáveis, alto contraste e navegação por teclado.</span></div></footer>`}
+function footer(){return `<footer class="band"><div class="wrap row sp"><span>© A.A.I.T.A & PCD. Protótipo de demonstração: dados salvos apenas neste navegador.</span><span class="row"><button class="btn ghost sm" data-a="lei">Lei do Aprendiz</button><button class="btn ghost sm" data-a="validar">Validar certificado</button></span><span>Acessibilidade: letras ajustáveis, alto contraste e navegação por teclado.</span></div></footer>`}
 
 
+
+
+/* ================= Certificado e validação ================= */
+function certHtml(a){
+ const b=boletim(a),c=DB.cursos.find(x=>x.id===a.operacao)||{},h=(c.materias||[]).reduce((x,m)=>x+(+m.horas||0),0);
+ return `<div class="certf"><div style="width:84px;height:84px;margin:0 auto">${logo()}</div><div class="eyebrow" style="margin-top:.6rem">Certificado de conclusão · qualificação profissional</div><p class="muted">A A.I.T.A & PCD certifica que</p><h2>${esc(a.nome)}</h2><p>concluiu a parte teórica do curso <b>${esc(c.nome||a.operacao)}</b>${h?`, com carga horária de <b>${h} horas</b>`:''}, com frequência de <b>${b.freq}%</b> e média <b>${b.media}</b> (${b.conceito}), no contrato de aprendizagem previsto na Lei nº 10.097/2000.</p>
+ <div class="row sp" style="margin-top:1rem"><span class="muted">Emitido em ${today()}</span><span class="muted">Código: <span class="cod">AAITA-${certCod(a)}</span></span></div><p class="muted" style="margin-top:.6rem">Diretoria A.A.I.T.A & PCD</p></div>`;
+}
+function aCert(u){
+ const b=boletim(u);
+ if(b.status==='apto')return certHtml(u)+`<p class="note">Qualquer pessoa pode conferir o certificado em "Validar certificado", no rodapé do site, informando o código.</p>`;
+ return `<div class="card"><h3>Certificado ainda não disponível</h3><p class="muted" style="margin-top:.4rem">O certificado é liberado quando o aluno fica apto: frequência mínima de 75% e média nas provas no mínimo exigido. Hoje: presença ${b.freq}%, média ${b.media===null?'sem notas':b.media}.</p><button class="btn ghost sm" style="margin-top:.6rem" data-a="tab" data-t="boletim">Ver boletim</button></div>`;
+}
+function validarPage(){
+ const q=(S.vq||'').trim().toUpperCase().replace(/^AAITA-/,'');
+ let r='';
+ if(q){const a=DB.users.find(x=>x.role==='aluno'&&certCod(x)===q&&boletim(x).status==='apto');r=a?`<div class="card" style="margin-top:1rem"><span class="pill ok">Certificado válido</span>${certHtml(a)}</div>`:'<div class="card" style="margin-top:1rem"><span class="pill bad">Código não encontrado</span><p class="muted">Confira o código ou peça outra via à associação.</p></div>'}
+ return `<section class="sec band"><div class="wrap" style="max-width:760px"><div class="head"><h2>Validar certificado</h2><p>Digite o código que aparece no certificado, por exemplo AAITA-0ABC123.</p></div>
+ <form id="vform" class="row" style="flex-wrap:nowrap"><input id="v-cod" type="text" aria-label="Código do certificado" placeholder="AAITA-0000000" value="${esc(S.vq||'')}" style="flex:1"><button class="btn" type="submit">Validar</button></form>${r}
+ <p class="note">Neste protótipo a conferência usa os dados salvos neste navegador. Na versão com banco de dados real, vale para qualquer pessoa.</p></div></section>`;
+}
 
 /* ================= PROFESSOR ================= */
 function profMats(u){const o=[];DB.cursos.forEach(c=>c.materias.forEach(m=>{if(m.prof===u.id)o.push({c,m:withAulas({...m,ops:[c.id]})})}));return o}
 function profPanel(u){
- const tabs=[['turmas','Minhas matérias'],['alunos','Alunos'],['duvidas','Dúvidas']];
+ const tabs=[['turmas','Minhas matérias'],['freq','Lançar frequência'],['alunos','Alunos'],['duvidas','Dúvidas']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='turmas';
  const ms=profMats(u),cids=[...new Set(ms.map(x=>x.c.id))],al=DB.users.filter(x=>x.role==='aluno'&&cids.includes(x.operacao));
  const aulaIds=new Set(ms.flatMap(x=>x.m.aulas.map(a=>a.id))),ds=DB.duvidas.filter(d=>aulaIds.has(d.aulaId)),pend=ds.filter(d=>!d.resp).length;
@@ -314,6 +336,14 @@ function profPanel(u){
  let b='';
  if(S.tab==='turmas')b=`<div class="grid g4"><div class="card tile"><span>Matérias</span><b>${ms.length}</b></div><div class="card tile"><span>Carga horária</span><b>${horas} h</b></div><div class="card tile"><span>Alunos nos cursos</span><b>${al.length}</b></div><div class="card tile"><span>Dúvidas abertas</span><b>${pend}</b></div></div>
  <div class="card tbl" style="margin-top:1rem"><h3>Grade e horários</h3>${ms.length?`<table><thead><tr><th>Matéria</th><th>Curso</th><th>Horas</th><th>Dias e horários</th><th>Aulas</th><th>Vídeos</th></tr></thead><tbody>${ms.map(x=>`<tr><td><b>${esc(x.m.nome)}</b></td><td>${esc(x.c.nome)}</td><td>${x.m.horas||'-'}</td><td>${esc(sessTxt(x.m))||'<span class="muted">A definir</span>'}</td><td>${x.m.aulas.length}</td><td>${x.m.aulas.filter(a=>vidUrl('aula:'+a.id)).length} de ${x.m.aulas.length}</td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="margin-top:.6rem">A diretoria ainda não vinculou matérias a você. Elas aparecem aqui quando forem atribuídas.</p>'}</div>`;
+
+ if(S.tab==='freq'){
+  const m0=ms.find(x=>x.m.id===S.pfm)||ms[0],au=m0?(m0.m.aulas.find(a=>a.id===S.pfa)||m0.m.aulas[0]):null;
+  const als=m0?DB.users.filter(x=>x.role==='aluno'&&x.operacao===m0.c.id):[];
+  b=!ms.length?'<div class="card"><p class="muted">Você ainda não tem matérias vinculadas.</p></div>':`<div class="card"><h3>Lançar frequência</h3><p class="muted">Marque quem esteve presente na aula. A presença entra no boletim do aluno.</p>
+  <div class="eyebrow" style="margin-top:.8rem">Matéria</div><div class="row">${ms.map(x=>`<button class="btn ${x.m.id===m0.m.id?'':'ghost'} sm" data-a="pfm" data-id="${x.m.id}">${esc(x.m.nome)}</button>`).join('')}</div>
+  <div class="eyebrow" style="margin-top:.8rem">Aula</div><div class="row">${m0.m.aulas.map(a=>`<button class="btn ${au&&a.id===au.id?'':'ghost'} sm" data-a="pfa" data-id="${a.id}">${esc(a.titulo)}</button>`).join('')}</div></div>
+  <div class="card tbl" style="margin-top:1rem"><h3>${au?esc(au.titulo):''}</h3>${als.length&&au?`<table><thead><tr><th>Aluno</th><th>Presença</th></tr></thead><tbody>${als.map(x=>{const on=DB.presencas.some(p=>p.alunoId===x.id&&p.aulaId===au.id);return `<tr><td><b>${esc(x.nome)}</b></td><td><button class="btn ${on?'':'ghost'} sm" data-a="pfp" data-al="${x.id}" data-au="${au.id}" aria-pressed="${on}">${on?'Presente ✓':'Marcar presença'}</button></td></tr>`}).join('')}</tbody></table>`:'<p class="muted">Nenhum aluno neste curso.</p>'}</div>`}
  if(S.tab==='alunos')b=`<div class="card tbl"><h3>Alunos dos seus cursos</h3>${al.length?`<table style="min-width:640px"><thead><tr><th>Aluno</th><th>Curso</th><th>Presença</th><th>Média</th><th>Situação</th></tr></thead><tbody>${al.map(x=>{const bl=boletim(x),st=ST[bl.status];return `<tr><td><b>${esc(x.nome)}</b> ${x.pcd?'<span class="pill ok">PCD</span>':''}</td><td>${esc(opNome(x.operacao))}</td><td>${bl.freq}%</td><td>${bl.media===null?'-':bl.media}</td><td><span class="pill ${st[0]}">${st[1]}</span></td></tr>`}).join('')}</tbody></table>`:'<p class="muted" style="margin-top:.6rem">Nenhum aluno nos cursos das suas matérias.</p>'}</div>`;
  if(S.tab==='duvidas')b=`<div class="card"><h3>Dúvidas das suas matérias</h3>${ds.length?ds.map(d=>{const a=DB.users.find(x=>x.id===d.alunoId)||{};const f=findAula(d.aulaId);return `<div style="padding:.9rem 0;border-top:1px solid var(--line)"><span class="muted">${esc(a.nome)} · ${d.data} · ${f?esc(f.m.nome):''}</span><br><b>${esc(d.texto)}</b>${d.resp?`<br><span class="pill ok">Respondida</span> ${esc(d.resp)}`:`<div class="row" style="margin-top:.5rem"><input type="text" id="r-${d.id}" aria-label="Resposta" placeholder="Escreva a resposta" style="flex:1;min-width:200px"><button class="btn sm" data-a="responder" data-id="${d.id}">Responder</button></div>`}</div>`}).join(''):'<p class="muted" style="margin-top:.6rem">Nenhuma dúvida nas suas matérias.</p>'}</div>`;
  return `<div class="band"><div class="wrap"><div class="panel-head"><div class="who"><div class="eyebrow" style="color:var(--brand)">Painel do professor</div><h2>${esc(u.nome)}</h2>${u.formacao?`<span class="muted">${esc(u.formacao)}</span>`:''}</div></div>
@@ -537,13 +567,13 @@ function aJornada(u){
 /* ================= ALUNO ================= */
 const pres=(uid_)=>DB.presencas.filter(p=>p.alunoId===uid_);
 function alunoPanel(u){
- const tabs=[['jornada','Minha jornada'],['estudo','Minhas aulas'],['provas','Provas'],['presenca','Presença'],['boletim','Boletim'],['duvidas','Dúvidas'],['vagas','Vagas'],['checkout','Associação']];
+ const tabs=[['jornada','Minha jornada'],['estudo','Minhas aulas'],['provas','Provas'],['presenca','Presença'],['boletim','Boletim'],['cert','Certificado'],['duvidas','Dúvidas'],['vagas','Vagas'],['checkout','Associação']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='jornada';
  const aulas=aulasDe(u.operacao),feitas=pres(u.id).filter(p=>aulas.some(a=>a.id===p.aulaId)).length;
  const pc=aulas.length?Math.round(feitas/aulas.length*100):0;
  let c='';
  if(!u.pago&&S.tab!=='checkout')c=`<div class="card"><h3>Associação pendente</h3><p class="muted">As aulas são liberadas para alunos associados. Conclua o checkout para começar.</p><button class="btn sun" style="margin-top:.8rem" data-a="tab" data-t="checkout">Ir para o checkout</button></div>`;
- else c={jornada:aJornada,estudo:aEstudo,provas:aProvas,presenca:aPresenca,boletim:u=>boletimHtml(u,false),duvidas:aDuvidas,vagas:aVagas,checkout:aCheckout}[S.tab](u);
+ else c={jornada:aJornada,estudo:aEstudo,provas:aProvas,presenca:aPresenca,boletim:u=>boletimHtml(u,false),cert:aCert,duvidas:aDuvidas,vagas:aVagas,checkout:aCheckout}[S.tab](u);
  return `<div class="band"><div class="wrap">
  <div class="panel-head">${av(u)}<div class="who"><div class="eyebrow" style="color:var(--brand)">Painel do aluno · ${opNome(u.operacao)}</div><h2>Olá, ${esc(u.nome.split(' ')[0])}</h2><label class="btn ghost sm" for="p-foto" style="margin-top:.4rem;cursor:pointer">${u.foto?'Trocar foto':'Adicionar foto'}</label><input id="p-foto" type="file" accept="image/*" capture="user" style="position:absolute;opacity:0;width:1px;height:1px"></div>
   <div class="card tile" style="min-width:220px"><span>Progresso da grade</span><b>${pc}%</b><div class="bar"><i style="width:${pc}%"></i></div></div></div>
@@ -977,6 +1007,10 @@ document.addEventListener('click',e=>{
  else if(a==='goto'){if(S.page!=='home'){go('home',undefined,t.dataset.s)}else document.getElementById(t.dataset.s).scrollIntoView({behavior:'smooth'})}
  else if(a==='lei'){go('lei')}
  else if(a==='cursosp'){go('cursos')}
+ else if(a==='validar'){S.vq='';go('validar')}
+ else if(a==='pfm'){S.pfm=t.dataset.id;S.pfa=null;render()}
+ else if(a==='pfa'){S.pfa=t.dataset.id;render()}
+ else if(a==='pfp'){const i=DB.presencas.findIndex(p=>p.alunoId===t.dataset.al&&p.aulaId===t.dataset.au);if(i>=0)DB.presencas.splice(i,1);else DB.presencas.push({alunoId:t.dataset.al,aulaId:t.dataset.au,data:today(),por:u.id});save();render()}
  else if(a==='fcurso'){S.fc=t.dataset.id||'';render()}
  else if(a==='vergrade'){S.cursoOpen=S.cursoOpen===t.dataset.id?null:t.dataset.id;render()}
  else if(a==='assinar'){const nm=(document.getElementById('ct-nome')||{}).value.trim(),cp=(document.getElementById('ct-cpf')||{}).value.trim();if(!nm||cp.replace(/\D/g,'').length!==11){S.err='Informe o nome e um CPF com 11 números do representante legal.';return render()}if(!document.getElementById('ct-ok').checked){S.err='Marque que leu e concorda com o contrato.';return render()}const em=new Date().toISOString();u.ass={nome:nm,cpf:cp,em,cod:hcod(u.id+nm+cp+em)};S.err='';save();render();toast('Contrato assinado')}
@@ -1083,6 +1117,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault();const id=e.target.id,u=me();
  if(id==='authform')submitAuth();
+ else if(id==='vform'){S.vq=document.getElementById('v-cod').value;render()}
  else if(id==='vagaform'){
   const qtd=nv(document.getElementById('v-qtd').value),c=cota(u.func,u.gestao,u.superior,10),tot=DB.vagas.filter(v=>v.empId===u.id).reduce((s,v)=>s+v.qtd,0);
   if(qtd<1){S.err='Informe uma quantidade de vagas.';return render()}
