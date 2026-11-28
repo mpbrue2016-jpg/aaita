@@ -296,7 +296,7 @@ function header(u){
   <button data-a="goto" data-s="simulador">Simulador de cotas</button>
   <button data-a="goto" data-s="operacoes">Operações</button>
   ${u?`<button class="btn sm" data-a="painel">Meu painel</button><button data-a="logout">Sair</button>`:`<button class="btn sm" data-a="entrar">Entrar / Cadastrar</button>`}
-  <span class="tools"><button data-a="fs" data-d="1" aria-label="Aumentar letras">A+</button><button data-a="fs" data-d="-1" aria-label="Diminuir letras">A-</button><button data-a="contrast" aria-label="Alto contraste">◐</button><button data-a="theme" aria-label="Alternar tema claro e escuro">☾</button></span>
+  <span class="tools"><button data-a="fs" data-d="1" aria-label="Aumentar letras">A+</button><button data-a="fs" data-d="-1" aria-label="Diminuir letras">A-</button><button data-a="contrast" aria-label="Alto contraste">Contraste</button><button data-a="theme" aria-label="Alternar tema claro e escuro">Tema</button></span>
  </nav></div></header>`;
 }
 function footer(){return `<footer class="band"><div class="wrap row sp"><span>© A.A.I.T.A & PCD. Protótipo de demonstração: dados salvos apenas neste navegador.</span><button class="btn ghost sm" data-a="lei">Lei do Aprendiz</button><span>Acessibilidade: letras ajustáveis, alto contraste e navegação por teclado.</span></div></footer>`}
@@ -398,6 +398,8 @@ function home(){
  </div><figure class="hero-photo" style="margin:0"><img src="${HERO_IMG}" alt="Aluno da A.A.I.T.A com uniforme da associação em frente à sede, com a logo ao fundo" width="760" height="822"><figcaption>Aprender · Evoluir · Conquistar</figcaption></figure></div></section>
 
  <section class="sec band" id="lei-home"><div class="wrap"><div class="card row sp" style="gap:1.2rem;align-items:center"><div style="flex:1;min-width:240px"><div class="eyebrow">Para quem está começando</div><h2>Não conhece a Lei do Aprendiz?</h2><p class="muted">Explicamos a Lei nº 10.097/2000 em linguagem simples: quem pode ser aprendiz, como é o contrato e o que as empresas precisam cumprir.</p></div><button class="btn sun" data-a="lei">Entender a lei</button></div></div></section>
+
+ <section class="sec band" id="cursos-home"><div class="wrap"><div class="head"><h2>Cursos em destaque</h2><p>Cada curso tem grade, carga horária e professores definidos pela associação.</p></div><div class="grid g3">${DB.cursos.slice(0,3).map(c=>`<article class="card"><div class="eyebrow">${c.materias.length} matérias · ${c.materias.reduce((a,m)=>a+(+m.horas||0),0)} horas</div><h3>${esc(c.nome)}</h3><p class="muted" style="margin-top:.4rem">${esc((c.arco||c.desc||'').slice(0,140))}</p></article>`).join('')}</div><p style="margin-top:1rem"><button class="btn ghost" data-a="cursosp">Ver todos os cursos</button></p></div></section>
 
  <section class="sec band" id="como"><div class="wrap">
   <div class="head"><h2>Como funciona</h2><p>Três partes trabalham juntas, cada uma com seu próprio painel, login e senha.</p></div>
