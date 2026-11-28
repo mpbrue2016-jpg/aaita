@@ -305,6 +305,52 @@ function footer(){return `<footer class="band"><div class="wrap row sp"><span>©
 
 
 
+
+/* ================= Dados fictícios de demonstração ================= */
+function demoCard(){
+ const n=DB.users.filter(x=>x.demo).length;
+ return `<div class="card" style="margin-top:1rem"><h3>Dados fictícios de demonstração</h3><p class="muted" style="margin-top:.4rem">Para apresentar o sistema à diretoria com telas cheias. Cria alunos, empresas e professores inventados (e-mails terminam em @demo, senha 123), com presenças, notas, vagas, dúvidas e mensalidades. Pode remover tudo depois, sem afetar os cadastros reais.</p>
+ <div class="row" style="margin-top:.8rem">${n?`<span class="pill ok">${n} cadastros fictícios ativos</span><button class="btn ghost sm" data-a="democlear">Remover dados fictícios</button>`:'<button class="btn sm" data-a="demoload">Carregar dados fictícios</button>'}</div></div>`;
+}
+function demoLoad(){
+ if(DB.users.some(x=>x.demo))return;
+ const R=(a,i)=>a[i%a.length],cs=DB.cursos;
+ const dstr=(y,m,d)=>new Date(y,m,d,12).toLocaleDateString('pt-BR'),iso=(y,m,d)=>new Date(y,m,d,12).toISOString().slice(0,10);
+ const now=new Date(),Y=now.getFullYear(),M=now.getMonth();
+ // professores
+ const pn=[['Helena Martins','Logística e Operações'],['Ricardo Alves','Administração'],['Paula Nogueira','Varejo e Atendimento']];
+ const pids=pn.map((x,i)=>{const id='dm-p'+i;DB.users.push({id,role:'professor',nome:x[0],email:'prof'+(i+1)+'@demo',senha:'123',formacao:x[1],demo:1});DB.profs.push({id,nome:x[0],email:'prof'+(i+1)+'@demo',formacao:x[1],demo:1});return id});
+ DB.cursos.forEach((c,ci)=>c.materias.forEach((m,mi)=>{if(!m.prof)m.prof=R(pids,ci+mi)}));
+ // alunos
+ const nomes=['Gabriel Santos','Beatriz Almeida','Lucas Ribeiro','Juliana Fernandes','Pedro Oliveira','Camila Rocha','Thiago Lima','Larissa Costa','Matheus Pereira','Isabela Souza','Rafael Gomes','Amanda Barros','Felipe Duarte','Sofia Carvalho'];
+ const als=nomes.map((nm,i)=>{const mm=M-(i%6),dt=new Date(Y,mm,5+i,12);return{id:'dm-a'+i,role:'aluno',nome:nm,email:'aluno'+(i+1)+'@demo',senha:'123',operacao:R(cs,i).id,nasc:dstr(2006+(i%3),i%12,10+i),pcd:i%3===0,pago:i%7!==6,pagoEm:dt.toLocaleDateString('pt-BR'),pagoValor:DB.cfg.taxaAssoc,criadoEm:dt.toISOString().slice(0,10),demo:1}});
+ als.forEach(a=>DB.users.push(a));
+ // presenças e notas
+ als.forEach((a,i)=>{const aulas=aulasDe(a.operacao),k=Math.round(aulas.length*(0.35+((i*17)%60)/100));aulas.slice(0,k).forEach(x=>DB.presencas.push({alunoId:a.id,aulaId:x.id,data:today(),demo:1}));
+  gradeDe(a.operacao).forEach((m,j)=>{if(m.quiz&&m.quiz.length&&(i+j)%2===0)DB.notas.push({alunoId:a.id,matId:m.id,nota:60+((i*13+j*7)%41),data:today(),demo:1})})});
+ // empresas
+ const en=[['Comercial Horizonte Ltda',140,10,14],['Logística Nova Rota S.A.',320,22,40],['Supermercado Boa Compra Ltda',90,6,8],['Indústria Fictícia Brasil Ltda',210,15,30]];
+ const emps=en.map((e,i)=>{const id='dm-e'+i,mm=M-(i%5)-1,ini=new Date(Y,mm,3,12);const u={id,role:'empresa',nome:e[0],email:'empresa'+(i+1)+'@demo',senha:'123',cnpj:'00.000.00'+i+'/0001-0'+i,func:e[1],gestao:e[2],superior:e[3],contratoEm:ini.toISOString().slice(0,10),meses:24,demo:1};
+  if(i<3){const em=new Date(Y,mm,4,12).toISOString();u.ass={nome:['Carlos Menezes','Patrícia Lopes','Sérgio Nunes'][i],cpf:'000.000.000-0'+i,em,cod:hcod(id+em)};if(i<2){const e2=new Date(Y,mm,6,12).toISOString();u.contra={por:'Diretoria A.A.I.T.A',em:e2,cod:hcod(id+e2)}}}
+  DB.users.push(u);return u});
+ emps.forEach((e,i)=>{const c=cota(e.func,e.gestao,e.superior,10);const q=Math.max(1,Math.round(c.min+(c.max-c.min)*0.3));
+  const v={id:'dm-v'+i,empId:e.id,op:R(cs,i).id,qtd:q,pcd:i%2===0,desc:'Vaga de jovem aprendiz (dados fictícios).',demo:1};DB.vagas.push(v);
+  als.filter(a=>a.operacao===v.op).slice(0,3).forEach(a=>DB.cands.push({alunoId:a.id,vagaId:v.id,demo:1}));
+  const meses=Math.max(0,(Y-new Date(e.contratoEm+'T12:00:00').getFullYear())*12+M-new Date(e.contratoEm+'T12:00:00').getMonth());
+  for(let k=0;k<meses;k++)DB.pagos[e.id+'-'+k]={data:dstr(Y,M-meses+k+1,10),forma:'Demonstração',valor:q*DB.cfg.taxaManut,demo:1}});
+ // dúvidas
+ const a0=gradeDe(als[0].operacao)[0];if(a0&&a0.aulas[0]){DB.duvidas.push({id:'dm-d1',alunoId:als[0].id,aulaId:a0.aulas[0].id,texto:'Pode repetir o exemplo de conferência de estoque?',resp:'',data:today(),demo:1});DB.duvidas.push({id:'dm-d2',alunoId:als[1].id,aulaId:a0.aulas[0].id,texto:'Qual a diferença entre inventário rotativo e geral?',resp:'O rotativo conta parte do estoque em ciclos; o geral conta tudo de uma vez.',data:today(),demo:1})}
+ save();
+}
+function demoClear(){
+ const ids=new Set(DB.users.filter(x=>x.demo).map(x=>x.id));
+ DB.users=DB.users.filter(x=>!x.demo);DB.profs=DB.profs.filter(x=>!x.demo);
+ ['vagas','presencas','notas','duvidas','cands'].forEach(k=>{DB[k]=DB[k].filter(x=>!x.demo)});
+ Object.keys(DB.pagos).forEach(k=>{if(DB.pagos[k].demo)delete DB.pagos[k]});
+ DB.cursos.forEach(c=>c.materias.forEach(m=>{if(ids.has(m.prof))m.prof=''}));
+ save();
+}
+
 /* ================= Certificado e validação ================= */
 function certHtml(a){
  const b=boletim(a),c=DB.cursos.find(x=>x.id===a.operacao)||{},h=(c.materias||[]).reduce((x,m)=>x+(+m.horas||0),0);
@@ -738,6 +784,7 @@ function dirPanel(u){
  if(S.tab==='config')b=`<div class="grid g2"><div class="card"><h3>Valores</h3><div class="field" style="margin-top:.6rem"><label for="c-assoc">Taxa de associação do aluno (R$, sem impostos)</label><input id="c-assoc" type="number" min="0" step="0.01" value="${DB.cfg.taxaAssoc}"></div><div class="field"><label for="c-man">Taxa mensal de manutenção por aprendiz (R$)</label><input id="c-man" type="number" min="0" step="0.01" value="${DB.cfg.taxaManut}"></div><button class="btn" data-a="salvarcfg">Salvar valores</button></div>
  <div class="card"><h3>Logomarca</h3><p class="muted">Aparece no cabeçalho, nos vídeos e nos comprovantes de presença.</p><div style="width:90px;height:90px;margin:.8rem 0">${logo()}</div><div class="field"><label for="c-logo">Enviar imagem da logomarca (PNG ou JPG)</label><input id="c-logo" type="file" accept="image/*"></div>${DB.cfg.logo?'<button class="btn ghost sm" data-a="semlogo">Voltar à logo padrão</button>':''}</div>
  <div class="card"><h3>Novo diretor</h3><form id="dirform"><div class="field"><label for="n-nome">Nome</label><input id="n-nome" type="text"></div><div class="field"><label for="n-email">E-mail</label><input id="n-email" type="email"></div><div class="field"><label for="n-senha">Senha</label><input id="n-senha" type="password"></div><button class="btn" type="submit">Criar acesso de diretor</button></form></div></div>`;
+ if(S.tab==='config')b+=demoCard();
  return `<div class="band"><div class="wrap"><div class="panel-head"><div class="who"><div class="eyebrow" style="color:var(--brand)">Painel da diretoria</div><h2>${esc(u.nome)}</h2></div></div>
  <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-a="tab" data-t="${t[0]}">${t[1]}${t[0]==='duvidas'&&pend?` (${pend})`:''}</button>`).join('')}</div><div style="padding-bottom:2.5rem">${b}</div></div></div>`;
 }
@@ -1011,6 +1058,8 @@ document.addEventListener('click',e=>{
  else if(a==='pfm'){S.pfm=t.dataset.id;S.pfa=null;render()}
  else if(a==='pfa'){S.pfa=t.dataset.id;render()}
  else if(a==='pfp'){const i=DB.presencas.findIndex(p=>p.alunoId===t.dataset.al&&p.aulaId===t.dataset.au);if(i>=0)DB.presencas.splice(i,1);else DB.presencas.push({alunoId:t.dataset.al,aulaId:t.dataset.au,data:today(),por:u.id});save();render()}
+ else if(a==='demoload'){demoLoad();render();toast('Dados fictícios carregados')}
+ else if(a==='democlear'){demoClear();render();toast('Dados fictícios removidos')}
  else if(a==='fcurso'){S.fc=t.dataset.id||'';render()}
  else if(a==='vergrade'){S.cursoOpen=S.cursoOpen===t.dataset.id?null:t.dataset.id;render()}
  else if(a==='assinar'){const nm=(document.getElementById('ct-nome')||{}).value.trim(),cp=(document.getElementById('ct-cpf')||{}).value.trim();if(!nm||cp.replace(/\D/g,'').length!==11){S.err='Informe o nome e um CPF com 11 números do representante legal.';return render()}if(!document.getElementById('ct-ok').checked){S.err='Marque que leu e concorda com o contrato.';return render()}const em=new Date().toISOString();u.ass={nome:nm,cpf:cp,em,cod:hcod(u.id+nm+cp+em)};S.err='';save();render();toast('Contrato assinado')}
