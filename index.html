@@ -13,6 +13,12 @@
 .hero-photo img{display:block;width:100%;height:auto}
 .hero-photo figcaption{position:absolute;left:12px;bottom:12px;background:rgba(15,19,29,.78);color:#fff;border-radius:999px;padding:.35rem .8rem;font-weight:700;font-size:.85rem;backdrop-filter:blur(6px)}
 .card{border-radius:16px}
+.rec-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;overflow:auto;padding:1rem;display:flex;justify-content:center;align-items:flex-start}
+.rec-box{background:var(--surface);color:var(--fg);border-radius:16px;max-width:720px;width:100%;padding:1.2rem;margin:1rem 0}
+.recibo{border:2px solid var(--fg);border-radius:6px;padding:1.2rem;background:#fff;color:#111}
+.recibo h2{font-size:1.5rem;margin:.2rem 0}.recibo .vl{border:2px solid #111;padding:.3rem .8rem;font-weight:800;font-size:1.2rem;white-space:nowrap}
+.recibo .ass{margin-top:2.2rem;border-top:1px solid #111;padding-top:.3rem;text-align:center;font-size:.9rem}
+@media print{body *{visibility:hidden!important}.recibo,.recibo *{visibility:visible!important}.recibo{position:absolute;left:0;top:0;width:100%;border:2px solid #000}.rec-ov{position:static;background:none}}
 .demobar{background:var(--soft);border-bottom:1px solid var(--line);padding:.4rem 0;font-size:.88rem}.demobar .wrap{flex-wrap:wrap}
 .lei h3{margin-top:0}.lei details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.2rem 1rem;margin-bottom:.6rem}
 .lei summary{cursor:pointer;font-weight:700;padding:.8rem 0;min-height:44px;list-style-position:inside}
@@ -286,7 +292,7 @@ function render(){
  else if(S.page==='entrar')body=auth();
  else if(S.page==='painel'&&u)body=u.role==='aluno'?alunoPanel(u):u.role==='empresa'?empresaPanel(u):u.role==='professor'?profPanel(u):dirPanel(u);
  else body=auth();
- document.getElementById('app').innerHTML=header(u)+`<main>${body}</main>`+footer();
+ document.getElementById('app').innerHTML=header(u)+`<main>${body}</main>`+footer()+(S.rec?reciboModal():'');
  if(S.fv){const fv=S.fv;S.fv=null;Object.keys(fv).forEach(k=>{const e=document.getElementById(k);if(e&&e.type!=='file'){if(e.type==='checkbox')e.checked=fv[k];else e.value=fv[k]}})}
 }
 function keepForm(){S.fv={};document.querySelectorAll('#authform [id^=f-]').forEach(e=>{if(e.type!=='file')S.fv[e.id]=e.type==='checkbox'?e.checked:e.value})}
@@ -339,7 +345,7 @@ function demoLoad(){
   gradeDe(a.operacao).forEach((m,j)=>{if(m.quiz&&m.quiz.length&&(i+j)%2===0)DB.notas.push({alunoId:a.id,matId:m.id,nota:60+((i*13+j*7)%41),data:today(),demo:1})})});
  // empresas
  const en=[['Comercial Horizonte Ltda',140,10,14],['Logística Nova Rota S.A.',320,22,40],['Supermercado Boa Compra Ltda',90,6,8],['Indústria Fictícia Brasil Ltda',210,15,30]];
- const emps=en.map((e,i)=>{const id='dm-e'+i,mm=M-(i%5)-1,ini=new Date(Y,mm,3,12);const u={id,role:'empresa',nome:e[0],email:'empresa'+(i+1)+'@demo',senha:'123',cnpj:'00.000.00'+i+'/0001-0'+i,func:e[1],gestao:e[2],superior:e[3],contratoEm:ini.toISOString().slice(0,10),meses:24,demo:1};
+ const emps=en.map((e,i)=>{const id='dm-e'+i,mm=M-(i%5)-1,ini=new Date(Y,mm,3,12);const u={id,role:'empresa',nome:e[0],email:'empresa'+(i+1)+'@demo',senha:'123',cnpj:'00.000.00'+i+'/0001-0'+i,func:e[1],gestao:e[2],superior:e[3],contratoEm:ini.toISOString().slice(0,10),meses:24,whatsapp:'(11) 93333-00'+String(10+i).slice(-2),demo:1};
   if(i<3){const em=new Date(Y,mm,4,12).toISOString();u.ass={nome:['Carlos Menezes','Patrícia Lopes','Sérgio Nunes'][i],cpf:'000.000.000-0'+i,em,cod:hcod(id+em)};if(i<2){const e2=new Date(Y,mm,6,12).toISOString();u.contra={por:'Diretoria A.A.I.T.A',em:e2,cod:hcod(id+e2)}}}
   DB.users.push(u);return u});
  emps.forEach((e,i)=>{const c=cota(e.func,e.gestao,e.superior,10);const q=Math.max(1,Math.round(c.min+(c.max-c.min)*0.3));
@@ -360,6 +366,45 @@ function demoClear(){
  save();
 }
 
+
+
+/* ================= Recibo de pagamento ================= */
+const _U=['zero','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'],_D=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'],_C=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+function ext3(n){if(n===100)return 'cem';const o=[],c=Math.floor(n/100),r=n%100;if(c)o.push(_C[c]);if(r){if(r<20)o.push(_U[r]);else{const d=Math.floor(r/10),u=r%10;o.push(_D[d]+(u?' e '+_U[u]:''))}}return o.join(' e ')}
+function extInt(n){if(n===0)return 'zero';const mi=Math.floor(n/1e6),mil=Math.floor((n%1e6)/1000),r=n%1000,p=[];if(mi)p.push(ext3(mi)+(mi===1?' milhão':' milhões'));if(mil)p.push(mil===1?'mil':ext3(mil)+' mil');if(r)p.push(ext3(r));if(p.length<2)return p[0];const last=p.pop(),ult=r||mil,sep=(ult<100||ult%100===0)?' e ':' ';return p.join(' ')+sep+last}
+function valorExtenso(v){const t=Math.round(v*100),r=Math.floor(t/100),c=t%100;let o=r?extInt(r)+(r===1?' real':(r%1000000===0?' de reais':' reais')):'';if(c)o+=(r?' e ':'')+ext3(c)+(c===1?' centavo':' centavos');return o}
+function reciboInfo(k){
+ const id=k.slice(0,k.lastIndexOf('-')),i=+k.slice(k.lastIndexOf('-')+1),e=DB.users.find(x=>x.id===id),pg=DB.pagos[k];
+ if(!e||!pg)return null;
+ if(!pg.recibo){pg.recibo='REC-'+new Date().getFullYear()+'-'+hcod(k+(pg.data||'')).slice(-5);pg.reciboEm=new Date().toISOString();save()}
+ const ini=new Date(e.contratoEm+'T12:00:00'),comp=new Date(ini.getFullYear(),ini.getMonth()+i,1,12);
+ return{k,e,pg,comp,n:empQtd(e.id)};
+}
+function reciboHtml(r){
+ const{e,pg,comp,n}=r,valor=pg.valor!=null?pg.valor:invValor(r.k),mes=comp.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ return `<div class="recibo" id="recibo-doc"><div class="row sp" style="align-items:center;flex-wrap:nowrap"><div class="row" style="flex-wrap:nowrap;align-items:center"><div style="width:64px;height:64px;flex:none">${logo()}</div><div><b>A.A.I.T.A & PCD</b><br><small>Associação de Aprendizagem Intermediadora de Trabalho Adolescente & Pessoa com Deficiência</small></div></div><div class="vl">${brl(valor)}</div></div>
+ <h2 style="font-family:var(--fd)">RECIBO nº ${esc(pg.recibo)}</h2>
+ <p>Recebemos de <b>${esc(e.nome)}</b>${e.cnpj?`, CNPJ ${esc(e.cnpj)}`:''}, a quantia de <b>${brl(valor)}</b> (${valorExtenso(valor)}), referente à taxa de manutenção das aulas teóricas do programa de aprendizagem, competência <b>${esc(mes)}</b>${n?` (${n} aprendiz${n>1?'es':''})`:''}.</p>
+ <p>Pagamento realizado em <b>${esc(pg.data)}</b>, forma: <b>${esc(pg.forma||'-')}</b>.</p>
+ <p style="font-size:.9rem">Recibo emitido em ${new Date(pg.reciboEm||Date.now()).toLocaleString('pt-BR')}. Código de verificação: <b>${hcod(pg.recibo+e.id)}</b>. Este recibo comprova o pagamento e não substitui documento fiscal, quando exigido.</p>
+ <div class="ass">Diretoria A.A.I.T.A & PCD</div></div>`;
+}
+function reciboTexto(r){
+ const{e,pg,comp}=r,valor=pg.valor!=null?pg.valor:invValor(r.k),mes=comp.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ return `*Recibo A.A.I.T.A & PCD nº ${pg.recibo}*\nRecebemos de ${e.nome} a quantia de ${brl(valor)} (${valorExtenso(valor)}), referente à taxa de manutenção das aulas teóricas, competência ${mes}.\nPago em ${pg.data} (${pg.forma||'-'}).\nObrigado pela parceria com a aprendizagem profissional!`;
+}
+function reciboModal(){
+ const r=reciboInfo(S.rec);if(!r){S.rec=null;return ''}
+ const dig=(r.e.whatsapp||'').replace(/\D/g,''),ok=dig.length>=10,wa=ok?'https://wa.me/'+(dig.length<=11?'55':'')+dig+'?text='+encodeURIComponent(reciboTexto(r)):'';
+ return `<div class="rec-ov" role="dialog" aria-modal="true" aria-label="Recibo de pagamento"><div class="rec-box">
+ ${reciboHtml(r)}
+ <div class="row" style="margin-top:1rem"><button class="btn" data-a="imprimirRecibo">Imprimir recibo</button><button class="btn ghost" data-a="fecharRecibo">Fechar</button></div>
+ <div class="card" style="margin-top:1rem;box-shadow:none;background:var(--soft)"><h3>Cópia pelo WhatsApp</h3>
+  <div class="field" style="margin-top:.6rem"><label for="rec-tel">WhatsApp da empresa (com DDD)</label><div class="row" style="flex-wrap:nowrap"><input id="rec-tel" type="tel" inputmode="tel" value="${esc(r.e.whatsapp||'')}" placeholder="(11) 90000-0000" style="flex:1"><button class="btn ghost sm" data-a="salvarWpp" data-id="${r.e.id}">Salvar número</button></div></div>
+  ${ok?`<a class="btn sun" href="${wa}" target="_blank" rel="noopener noreferrer" data-a="wpplog">Abrir WhatsApp com o recibo</a>`:'<p class="muted">Informe e salve o número para enviar a cópia.</p>'}
+  ${r.pg.wpp?`<p style="margin-top:.6rem"><span class="pill ok">Mensagem aberta no WhatsApp em ${new Date(r.pg.wpp.em).toLocaleString('pt-BR')}</span></p>`:''}
+  <p class="note">Neste protótipo, o botão abre o WhatsApp com a mensagem do recibo pronta para enviar. O envio automático, direto do número da associação, precisa da integração com a API do WhatsApp Business no sistema real.</p></div></div></div>`;
+}
 
 /* ================= Matrícula e encerramento de curso ================= */
 
@@ -620,7 +665,7 @@ function auth(){
   <div class="field"><label for="f-ftel">Telefone com DDD</label><input id="f-ftel" type="tel" inputmode="tel"></div></fieldset>
  <div class="field"><label class="row" style="font-weight:400;align-items:flex-start"><input id="f-lgpd" type="checkbox" style="margin-top:.35rem"> <span>Autorizo o uso destes dados para a matrícula e o acompanhamento do curso (LGPD).</span></label></div>`;
  if(m==='cadastro'&&r==='professor')f=`<div class="field"><label for="f-nome">Nome completo</label><input id="f-nome" type="text"></div><div class="field"><label for="f-form">Formação</label><input id="f-form" type="text" placeholder="Ex.: Administração, Logística"></div>`+f;
- if(m==='cadastro'&&r==='empresa')f=`<div class="field"><label for="f-nome">Razão social</label><input id="f-nome" type="text"></div><div class="field"><label for="f-cnpj">CNPJ</label><input id="f-cnpj" type="text" inputmode="numeric"></div>
+ if(m==='cadastro'&&r==='empresa')f=`<div class="field"><label for="f-nome">Razão social</label><input id="f-nome" type="text"></div><div class="field"><label for="f-cnpj">CNPJ</label><input id="f-cnpj" type="text" inputmode="numeric"></div><div class="field"><label for="f-wpp">WhatsApp da empresa (com DDD)</label><input id="f-wpp" type="tel" inputmode="tel" placeholder="(11) 90000-0000"><small>Os recibos de pagamento são enviados para este número.</small></div>
  <div class="grid g3" style="gap:.6rem"><div class="field"><label for="f-func">Funcionários</label><input id="f-func" type="number" min="0" value="50"></div><div class="field"><label for="f-ges">Gestão/diretoria</label><input id="f-ges" type="number" min="0" value="5"></div><div class="field"><label for="f-sup">Nível superior/técnico</label><input id="f-sup" type="number" min="0" value="5"></div></div>`+f+
  `<div class="field"><label class="row" style="font-weight:400;align-items:flex-start"><input id="f-ctr" type="checkbox" style="margin-top:.35rem"> <span>Aceito o contrato de manutenção das aulas teóricas: pagamento mensal, <b>prazo mínimo de 24 meses</b>, valor por aprendiz definido pela diretoria (hoje ${brl(DB.cfg.taxaManut)}).</span></label></div>`;
  if(m==='cadastro'&&r==='aluno')f+=`<div class="field"><small>Ao cadastrar, você segue para o checkout da associação, sem impostos.</small></div>`;
@@ -668,7 +713,8 @@ function submitAuth(){
  else if(r==='professor'){Object.assign(base,{formacao:v('f-form').trim()});DB.profs.push({id:base.id,nome,email,formacao:base.formacao})}
  else{
   if(!document.getElementById('f-ctr').checked){S.err='Aceite o contrato de 24 meses para concluir o cadastro da empresa.';return render()}
-  Object.assign(base,{cnpj:v('f-cnpj'),func:nv(v('f-func')),gestao:nv(v('f-ges')),superior:nv(v('f-sup')),contratoEm:new Date().toISOString().slice(0,10),meses:24});
+  if(v('f-wpp').replace(/\D/g,'').length<10)return bad('Informe o WhatsApp da empresa com DDD. Os recibos são enviados para ele.');
+  Object.assign(base,{whatsapp:v('f-wpp').trim(),cnpj:v('f-cnpj'),func:nv(v('f-func')),gestao:nv(v('f-ges')),superior:nv(v('f-sup')),contratoEm:new Date().toISOString().slice(0,10),meses:24});
  }
  DB.users.push(base);save();TMP.foto=null;S.user=base.id;try{sessionStorage.setItem('aaita-u',base.id)}catch(e){}
  go('painel',r==='aluno'?'checkout':tabIni(r));toast('Cadastro criado');
@@ -840,7 +886,7 @@ function empresaPanel(u){
  if(S.tab==='contrato'){const ini=new Date(u.contratoEm+'T12:00:00');const fim=new Date(ini);fim.setMonth(fim.getMonth()+u.meses);
   const parc=Array.from({length:6},(_,i)=>{const d=new Date(ini);d.setMonth(d.getMonth()+i);return{k:u.id+'-'+i,d:d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}});
   b=`<div class="grid g2"><div class="card"><h3>Contrato de manutenção das aulas teóricas</h3><div class="kv"><span>Início</span><b>${ini.toLocaleDateString('pt-BR')}</b></div><div class="kv"><span>Prazo mínimo</span><b>${u.meses} meses</b></div><div class="kv"><span>Término</span><b>${fim.toLocaleDateString('pt-BR')}</b></div><div class="kv"><span>Valor por aprendiz/mês</span><b>${brl(DB.cfg.taxaManut)}</b></div><div class="kv"><span>Aprendizes (vagas)</span><b>${tot}</b></div><div class="kv"><span>Mensalidade</span><b>${brl(mens)}</b></div><div class="kv"><span>Total do contrato</span><b>${brl(mens*u.meses)}</b></div></div>
-  <div class="card tbl"><h3>Próximas mensalidades</h3><table><thead><tr><th>Competência</th><th>Valor</th><th>Situação</th></tr></thead><tbody>${parc.map(p=>{const pg=DB.pagos[p.k];return `<tr><td style="text-transform:capitalize">${p.d}</td><td>${brl(mens)}</td><td>${pg?'<span class="pill ok">Paga</span>':`<button class="btn sm" data-a="pagarMens" data-k="${p.k}">Pagar (simulação)</button>`}</td></tr>`}).join('')}</tbody></table></div></div>${assinaturaCard(u)}`}
+  <div class="card tbl"><h3>Próximas mensalidades</h3><table><thead><tr><th>Competência</th><th>Valor</th><th>Situação</th></tr></thead><tbody>${parc.map(p=>{const pg=DB.pagos[p.k];return `<tr><td style="text-transform:capitalize">${p.d}</td><td>${brl(mens)}</td><td>${pg?`<span class="pill ok">Paga</span> <button class="btn ghost sm" data-a="verRecibo" data-k="${p.k}">Ver recibo</button>`:`<button class="btn sm" data-a="pagarMens" data-k="${p.k}">Pagar (simulação)</button>`}</td></tr>`}).join('')}</tbody></table></div></div>${assinaturaCard(u)}`}
  if(S.tab==='simular')b=`<div class="card"><h3>Simulador de novas contratações</h3><p class="muted">Use o simulador da página inicial com os dados da sua empresa.</p><button class="btn" style="margin-top:.8rem" data-a="simEmp">Abrir com os dados da minha empresa</button></div>`;
  return `<div class="band"><div class="wrap"><div class="panel-head"><div class="who"><div class="eyebrow" style="color:var(--brand)">Painel da empresa</div><h2>${esc(u.nome)}</h2></div></div>
  <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div style="padding-bottom:2.5rem">${b}</div></div></div>`;
@@ -888,7 +934,7 @@ const uDate=u=>u.role==='empresa'?new Date(u.contratoEm+'T12:00:00'):(u.criadoEm
 function cnt(role,ano,mes){return DB.users.filter(u=>{if(u.role!==role)return false;const d=uDate(u);return d&&d.getFullYear()===ano&&(!mes||d.getMonth()+1===mes)}).length}
 function acum(role,ano,mes){const lim=new Date(ano,mes||12,0,23,59);return DB.users.filter(u=>{if(u.role!==role)return false;const d=uDate(u);return d&&d<=lim}).length}
 function empQtd(id){return DB.vagas.filter(v=>v.empId===id).reduce((s,v)=>s+v.qtd,0)}
-function invValor(k){const a=DB.ajustes[k];if(a!=null)return a;const id=k.split('-')[0];return empQtd(id)*DB.cfg.taxaManut}
+function invValor(k){const a=DB.ajustes[k];if(a!=null)return a;const id=k.slice(0,k.lastIndexOf('-'));return empQtd(id)*DB.cfg.taxaManut}
 function invoices(){
  const now=new Date(),out=[];
  DB.users.filter(x=>x.role==='empresa').forEach(e=>{
@@ -937,7 +983,7 @@ function finTab(){
  <div class="card tbl" style="margin-top:1rem"><h3>Mês a mês em ${F.ano}</h3><p class="muted" style="margin-bottom:.6rem">Parcial por mês de competência e total do ano. Associações entram pelo mês do pagamento. Alunos e empresas entram pelo mês do cadastro; "total" é o acumulado até o fim do mês.</p>
  <table style="min-width:1000px"><thead><tr><th>Mês</th><th>Faturado</th><th>Recebido</th><th>A vencer</th><th>Atrasado</th><th>Associações</th><th>Total recebido</th><th>Novos alunos</th><th>Alunos (total)</th><th>Novas empresas</th><th>Empresas (total)</th></tr></thead><tbody>${mrows.map(r=>`<tr ${F.mes===r.m?'style="background:var(--soft)"':''}><td>${r.n}</td><td>${brl(r.prev)}</td><td>${brl(r.rec)}</td><td>${brl(r.abe)}</td><td>${r.atr?`<b style="color:var(--bad)">${brl(r.atr)}</b>`:brl(0)}</td><td>${brl(r.as)}</td><td><b>${brl(r.rec+r.as)}</b></td><td>${r.na}</td><td>${r.aa}</td><td>${r.ne}</td><td>${r.ae}</td></tr>`).join('')}
  <tr style="font-weight:700"><td>Total do ano</td><td>${brl(T.prev)}</td><td>${brl(T.rec)}</td><td>${brl(T.abe)}</td><td>${brl(T.atr)}</td><td>${brl(T.as)}</td><td>${brl(T.rec+T.as)}</td><td>${T.na}</td><td>${T.aa}</td><td>${T.ne}</td><td>${T.ae}</td></tr></tbody></table></div>
- <div class="card tbl" style="margin-top:1rem"><h3>Cobranças (${lista.length})</h3><table style="min-width:860px"><thead><tr><th>Empresa</th><th>Competência</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody>${lista.length?lista.map(i=>`<tr><td><b>${esc(i.e.nome)}</b><br><span class="muted">Parcela ${i.i+1} de ${i.e.meses}</span></td><td>${MESES[i.mes-1]}/${i.ano}</td><td>${i.venc.toLocaleDateString('pt-BR')}</td><td>${brl(i.valor)}${i.ajust?'<br><span class="pill warn">ajustado</span>':''}</td><td>${stp[i.st]}${i.pg?`<br><span class="muted">${i.pg.data} · ${esc(i.pg.forma)}</span>`:''}</td><td>${i.pg?`<button class="btn ghost sm" data-a="estornar" data-k="${i.k}">Estornar</button>`:`<div class="row" style="gap:.4rem"><select id="fp-${i.k}" aria-label="Forma de recebimento" style="width:auto;min-height:36px"><option>Pix</option><option>Boleto</option><option>Cartão</option><option>Transferência</option><option>Dinheiro</option></select><button class="btn sm" data-a="receber" data-k="${i.k}">Receber</button></div><div class="row" style="gap:.4rem;margin-top:.4rem"><input id="fv-${i.k}" type="number" min="0" step="0.01" value="${i.valor}" aria-label="Valor da cobrança" style="width:110px;min-height:36px"><button class="btn ghost sm" data-a="ajustar" data-k="${i.k}">Ajustar valor</button></div>`}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Nenhuma cobrança neste filtro.</td></tr>'}</tbody></table></div>`;
+ <div class="card tbl" style="margin-top:1rem"><h3>Cobranças (${lista.length})</h3><table style="min-width:860px"><thead><tr><th>Empresa</th><th>Competência</th><th>Vencimento</th><th>Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody>${lista.length?lista.map(i=>`<tr><td><b>${esc(i.e.nome)}</b><br><span class="muted">Parcela ${i.i+1} de ${i.e.meses}</span></td><td>${MESES[i.mes-1]}/${i.ano}</td><td>${i.venc.toLocaleDateString('pt-BR')}</td><td>${brl(i.valor)}${i.ajust?'<br><span class="pill warn">ajustado</span>':''}</td><td>${stp[i.st]}${i.pg?`<br><span class="muted">${i.pg.data} · ${esc(i.pg.forma)}</span>`:''}</td><td>${i.pg?`<button class="btn ghost sm" data-a="verRecibo" data-k="${i.k}">Recibo</button> <button class="btn ghost sm" data-a="estornar" data-k="${i.k}">Estornar</button>`:`<div class="row" style="gap:.4rem"><select id="fp-${i.k}" aria-label="Forma de recebimento" style="width:auto;min-height:36px"><option>Pix</option><option>Boleto</option><option>Cartão</option><option>Transferência</option><option>Dinheiro</option></select><button class="btn sm" data-a="receber" data-k="${i.k}">Receber</button></div><div class="row" style="gap:.4rem;margin-top:.4rem"><input id="fv-${i.k}" type="number" min="0" step="0.01" value="${i.valor}" aria-label="Valor da cobrança" style="width:110px;min-height:36px"><button class="btn ghost sm" data-a="ajustar" data-k="${i.k}">Ajustar valor</button></div>`}</td></tr>`).join(''):'<tr><td colspan="6" class="muted">Nenhuma cobrança neste filtro.</td></tr>'}</tbody></table></div>`;
 }
 
 /* ================= Professores e horários (diretoria) ================= */
@@ -1156,6 +1202,11 @@ document.addEventListener('click',e=>{
  else if(a==='concluirCurso'){if(boletim(u).status!=='apto'){toast('O curso só pode ser concluído quando o aluno está apto');return}encerrarCurso(u,'concluido');S.tab='matricula';render();toast('Curso concluído. Nova matrícula liberada')}
  else if(a==='novaMatricula'){if(u.situacaoCurso!=='encerrado'){toast('Encerre o curso atual antes de uma nova matrícula');return}if(!DB.cursos.some(c=>c.id===t.dataset.id))return;const el=elegivelLei(u);if(!el.ok){toast(el.msg);return}if((u.escolaridade||'')!=='Ensino médio completo'&&!(document.getElementById('m-escola')||{}).checked){toast('Marque a declaração de frequência escolar');return}u.operacao=t.dataset.id;u.matricula='MAT-'+new Date().getFullYear()+'-'+hcod(u.id+t.dataset.id+Date.now()).slice(-5);u.matriculaEm=today();u.situacaoCurso='vigente';save();S.tab='jornada';render();toast('Nova matrícula realizada')}
  else if(a==='encerrar'){const x=DB.users.find(y=>y.id===t.dataset.id&&y.role==='aluno');if(!x||x.situacaoCurso==='encerrado')return;if(t.dataset.st==='concluido'&&boletim(x).status!=='apto'){toast('Só é possível concluir com certificado quando o aluno está apto');return}let mot='';if(t.dataset.st==='desligado'){mot=(document.getElementById('mot-'+x.id)||{}).value||MOTIVOS[0]}encerrarCurso(x,t.dataset.st,mot);render();toast('Curso encerrado')}
+ else if(a==='verRecibo'){S.rec=t.dataset.k;render();const b=document.querySelector('[data-a=fecharRecibo]');if(b)b.focus()}
+ else if(a==='fecharRecibo'){S.rec=null;render()}
+ else if(a==='imprimirRecibo'){try{window.print()}catch(err){toast('A impressão não está disponível aqui. Ela funciona no site publicado.')}}
+ else if(a==='salvarWpp'){const x=DB.users.find(y=>y.id===t.dataset.id),n=(document.getElementById('rec-tel')||{}).value||'';if(n.replace(/\D/g,'').length<10){toast('Informe o número com DDD');return}x.whatsapp=n.trim();save();render();toast('Número salvo')}
+ else if(a==='wpplog'){const p=DB.pagos[S.rec];if(p){p.wpp={em:new Date().toISOString()};save();setTimeout(render,200)}}
  else if(a==='fcurso'){S.fc=t.dataset.id||'';render()}
  else if(a==='cursel'){S.cs=t.dataset.id||'';render();window.scrollTo(0,0)}
  else if(a==='inscrever'){S.authOp=t.dataset.id;S.authRole='aluno';S.authMode='cadastro';go('entrar')}
@@ -1181,11 +1232,11 @@ document.addEventListener('click',e=>{
  else if(a==='cand'){DB.cands.push({alunoId:u.id,vagaId:t.dataset.id});save();render();toast('Candidatura enviada')}
  else if(a==='pagarAssoc'){u.pago=true;u.pagoEm=today();u.pagoValor=DB.cfg.taxaAssoc;save();S.tab='estudo';render();toast('Associação confirmada. Bem-vindo(a)!')}
  else if(a==='delvaga'){DB.vagas=DB.vagas.filter(v=>v.id!==t.dataset.id);save();render()}
- else if(a==='pagarMens'){DB.pagos[t.dataset.k]={data:today(),forma:'Simulação',valor:invValor(t.dataset.k)};save();render();toast('Mensalidade registrada como paga (simulação)')}
+ else if(a==='pagarMens'){DB.pagos[t.dataset.k]={data:today(),forma:'Simulação',valor:invValor(t.dataset.k)};save();S.rec=t.dataset.k;render();toast('Pagamento registrado. Recibo emitido')}
  else if(a==='simEmp'){S.simm.total=u.func;S.simm.gestao=u.gestao;S.simm.superior=u.superior;go('home',undefined,'simulador')}
  else if(a==='responder'){const v=document.getElementById('r-'+t.dataset.id).value.trim();if(!v)return;DB.duvidas.find(d=>d.id===t.dataset.id).resp=v;save();render();toast('Resposta enviada')}
- else if(a==='receber'){const k=t.dataset.k;DB.pagos[k]={data:today(),forma:document.getElementById('fp-'+k).value,valor:invValor(k)};save();render();toast('Recebimento registrado')}
- else if(a==='estornar'){delete DB.pagos[t.dataset.k];save();render();toast('Recebimento estornado')}
+ else if(a==='receber'){const k=t.dataset.k;DB.pagos[k]={data:today(),forma:document.getElementById('fp-'+k).value,valor:invValor(k)};save();S.rec=k;render();toast('Recebimento registrado. Recibo emitido')}
+ else if(a==='estornar'){delete DB.pagos[t.dataset.k];if(S.rec===t.dataset.k)S.rec=null;save();render();toast('Recebimento estornado')}
  else if(a==='ajustar'){const k=t.dataset.k,v=parseFloat(document.getElementById('fv-'+k).value);if(isNaN(v)||v<0)return toast('Informe um valor válido');DB.ajustes[k]=v;save();render();toast('Valor da cobrança ajustado')}
  else if(a==='confirmarAcesso'){const u2=DB.users.find(x=>x.id===S.pend);if(!TMP.selfie){S.err='Tire a selfie para continuar.';return render()}
   DB.acessos.push({id:uid(),alunoId:u2.id,selfie:TMP.selfie,quando:new Date().toISOString(),status:''});DB.acessos=DB.acessos.slice(-30);save();
