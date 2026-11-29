@@ -103,7 +103,7 @@ section.sec{padding-block:3.2rem}
 .field{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.9rem}
 .field label{font-weight:700;font-size:.93rem}
 .field small{color:var(--muted)}
-input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{width:100%;min-height:44px;padding:.5rem .7rem;border-radius:10px;border:2px solid var(--line);background:var(--surface)}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=tel],select,textarea{width:100%;min-height:44px;padding:.5rem .7rem;border-radius:10px;border:2px solid var(--line);background:var(--surface)}
 textarea{min-height:90px}
 input[type=range]{width:100%;accent-color:var(--brand);min-height:32px}
 .result .big{font-family:var(--fd);font-size:3rem;font-weight:800;line-height:1;color:var(--brand)}
@@ -217,7 +217,7 @@ const gradeDe=op=>materiasAll().filter(m=>m.ops[0]==='*'||m.ops.includes(op));
 const aulasDe=op=>gradeDe(op).flatMap(m=>m.aulas);
 const EIXOS={'Psicologia e Ética Profissional':'Comunicação e desenvolvimento profissional','Redação Comercial':'Comunicação e desenvolvimento profissional','Matemática Financeira':'Fundamentos quantitativos e financeiros','Introdução a Administração':'Gestão e empreendedorismo','Gestão Empresarial':'Gestão e empreendedorismo','Administração e Marketing':'Mercado e relacionamento comercial','Administração de Materiais e Produtos':'Logística, materiais e operações','Contabilidade Geral':'Contabilidade e controles','Direito e Legislação':'Legislação e relações de trabalho','Administração Financeira':'Gestão financeira e economia','Economia e Mercado de Capitais':'Gestão financeira e economia','Administração de Recursos Humanos':'Gestão de pessoas'};
 const ORDEM_ADM=Object.keys(EIXOS);
-function migrate(d){d.profs=d.profs||[];if(d.cfg&&d.cfg.demoMode===undefined)d.cfg.demoMode=true;
+function migrate(d){d.profs=d.profs||[];d.users.forEach(u=>{if(u.role==='aluno'&&!u.matricula){u.matricula='MAT-'+(u.criadoEm||'2026').slice(0,4)+'-'+hcod(u.id).slice(-5);u.matriculaEm=u.matriculaEm||'—'}});if(d.cfg&&d.cfg.demoMode===undefined)d.cfg.demoMode=true;
  if(!d.profDemo){d.profDemo=1;if(!d.users.some(x=>x.email==='professor@demo')){const pid='p-demo';d.profs.push({id:pid,nome:'Professor Demonstração',email:'professor@demo',formacao:'Docente da associação'});const c=d.cursos[0];if(c)c.materias.slice(0,3).forEach(m=>{if(!m.prof)m.prof=pid})}}
  d.profs.forEach(p=>{if(!d.users.some(x=>x.id===p.id))d.users.push({id:p.id,role:'professor',nome:p.nome,email:p.email||'',senha:p.senha||'123'})});d.videos=d.videos||{};d.obs=d.obs||{};d.cursos.forEach(c=>{c.materias.forEach(m=>{if(c.id==='administracao'&&!m.eixo&&EIXOS[m.nome])m.eixo=EIXOS[m.nome];if(m.nome==='Introdução a Administração')m.nome='Introdução à Administração';m.sessoes=m.sessoes||[];m.prof=m.prof||''});
  if(c.id==='administracao'&&c.materias.every(m=>m.eixo)&&!c.ordenado){const o=ORDEM_ADM.map(n=>n==='Introdução a Administração'?'Introdução à Administração':n);c.materias.sort((a,b)=>o.indexOf(a.nome)-o.indexOf(b.nome));c.ordenado=true}});return d}
@@ -287,7 +287,9 @@ function render(){
  else if(S.page==='painel'&&u)body=u.role==='aluno'?alunoPanel(u):u.role==='empresa'?empresaPanel(u):u.role==='professor'?profPanel(u):dirPanel(u);
  else body=auth();
  document.getElementById('app').innerHTML=header(u)+`<main>${body}</main>`+footer();
+ if(S.fv){const fv=S.fv;S.fv=null;Object.keys(fv).forEach(k=>{const e=document.getElementById(k);if(e&&e.type!=='file'){if(e.type==='checkbox')e.checked=fv[k];else e.value=fv[k]}})}
 }
+function keepForm(){S.fv={};document.querySelectorAll('#authform [id^=f-]').forEach(e=>{if(e.type!=='file')S.fv[e.id]=e.type==='checkbox'?e.checked:e.value})}
 function header(u){
  return `<header class="top"><div class="wrap">
  <button class="brand" data-a="home" aria-label="Ir para o início">${logo()}<span><b>A.A.I.T.A & PCD</b><small>Associação de Aprendizagem Intermediadora de Trabalho Adolescente & Pessoa com Deficiência</small></span></button>
@@ -330,7 +332,7 @@ function demoLoad(){
  DB.cursos.forEach((c,ci)=>c.materias.forEach((m,mi)=>{if(!m.prof)m.prof=R(pids,ci+mi)}));
  // alunos
  const nomes=['Gabriel Santos','Beatriz Almeida','Lucas Ribeiro','Juliana Fernandes','Pedro Oliveira','Camila Rocha','Thiago Lima','Larissa Costa','Matheus Pereira','Isabela Souza','Rafael Gomes','Amanda Barros','Felipe Duarte','Sofia Carvalho'];
- const als=nomes.map((nm,i)=>{const mm=M-(i%6),dt=new Date(Y,mm,5+i,12);return{id:'dm-a'+i,role:'aluno',nome:nm,email:'aluno'+(i+1)+'@demo',senha:'123',operacao:R(cs,i).id,nasc:dstr(2006+(i%3),i%12,10+i),pcd:i%3===0,pago:i%7!==6,pagoEm:dt.toLocaleDateString('pt-BR'),pagoValor:DB.cfg.taxaAssoc,criadoEm:dt.toISOString().slice(0,10),demo:1}});
+ const als=nomes.map((nm,i)=>{const mm=M-(i%6),dt=new Date(Y,mm,5+i,12);return{id:'dm-a'+i,role:'aluno',nome:nm,email:'aluno'+(i+1)+'@demo',senha:'123',operacao:R(cs,i).id,nasc:dstr(2006+(i%3),i%12,10+i),pcd:i%3===0,pago:i%7!==6,pagoEm:dt.toLocaleDateString('pt-BR'),pagoValor:DB.cfg.taxaAssoc,criadoEm:dt.toISOString().slice(0,10),tel:'(11) 90000-00'+String(10+i).slice(-2),escolaridade:'Ensino médio em andamento',resp:{nome:['Maria','José','Ana','Carlos'][i%4]+' '+nm.split(' ')[1],cpf:'000.000.000-00',parentesco:['Mãe','Pai','Avó ou avô','Tutor legal'][i%4],tel:'(11) 91111-00'+String(10+i).slice(-2),email:''},respFin:i%3===0?{mesmo:false,nome:'Responsável Financeiro '+(i+1),cpf:'000.000.000-00',tel:'(11) 92222-00'+String(10+i).slice(-2)}:{mesmo:true},matricula:'MAT-'+dt.getFullYear()+'-'+hcod('dm-a'+i).slice(-5),matriculaEm:dt.toLocaleDateString('pt-BR'),demo:1}});
  als.forEach(a=>DB.users.push(a));
  // presenças e notas
  als.forEach((a,i)=>{const aulas=aulasDe(a.operacao),k=Math.round(aulas.length*(0.35+((i*17)%60)/100));aulas.slice(0,k).forEach(x=>DB.presencas.push({alunoId:a.id,aulaId:x.id,data:today(),demo:1}));
@@ -567,7 +569,20 @@ function auth(){
  <div class="field"><label for="f-senha">Senha</label><input id="f-senha" type="password" autocomplete="current-password"></div>`;
  if(m==='cadastro'&&r==='aluno')f=`<div class="field"><label for="f-foto">Foto do aluno (rosto de frente)</label><div class="row">${TMP.foto?`<img class="av big" src="${TMP.foto}" alt="Prévia da foto">`:''}<input id="f-foto" type="file" accept="image/*" capture="user" style="flex:1;min-width:200px"></div><small>Escolha uma foto da galeria ou tire uma agora pelo celular.</small></div><div class="field"><label for="f-nome">Nome completo</label><input id="f-nome" type="text"></div><div class="field"><label for="f-nasc">Data de nascimento</label><input id="f-nasc" type="text" placeholder="dd/mm/aaaa" inputmode="numeric"></div>
  <div class="field"><label for="f-op">Operação do curso</label><select id="f-op">${cursos().map(o=>`<option value="${o.id}" ${o.id===S.authOp?'selected':''}>${o.nome}</option>`).join('')}</select></div>
- <div class="field"><label class="row" style="font-weight:400"><input id="f-pcd" type="checkbox"> Sou pessoa com deficiência (PCD)</label></div>`+f;
+ <div class="field"><label class="row" style="font-weight:400"><input id="f-pcd" type="checkbox"> Sou pessoa com deficiência (PCD)</label></div>
+ <div class="field"><label for="f-tel">Telefone do aluno (com DDD)</label><input id="f-tel" type="tel" inputmode="tel" autocomplete="tel"></div>
+ <div class="field"><label for="f-esc">Escolaridade</label><select id="f-esc"><option>Ensino fundamental incompleto</option><option>Ensino fundamental completo</option><option selected>Ensino médio em andamento</option><option>Ensino médio completo</option></select></div>`+f+`
+ <fieldset class="card" style="margin:0 0 1rem"><legend><b>Responsável pela matrícula</b></legend><small class="muted">Quem assina a matrícula e responde pelo aluno. Obrigatório para menores de 18 anos. Maior de idade pode ser o próprio aluno.</small>
+  <div class="field" style="margin-top:.6rem"><label for="f-rnome">Nome completo</label><input id="f-rnome" type="text" autocomplete="off"></div>
+  <div class="field"><label for="f-rcpf">CPF</label><input id="f-rcpf" type="text" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"></div>
+  <div class="field"><label for="f-rpar">Parentesco</label><select id="f-rpar"><option>Mãe</option><option>Pai</option><option>Avó ou avô</option><option>Tutor legal</option><option>Outro familiar</option><option>Próprio aluno (maior de 18 anos)</option></select></div>
+  <div class="field"><label for="f-rtel">Telefone com DDD</label><input id="f-rtel" type="tel" inputmode="tel"></div>
+  <div class="field"><label for="f-rmail">E-mail (opcional)</label><input id="f-rmail" type="email"></div></fieldset>
+ <fieldset class="card" style="margin:0 0 1rem"><legend><b>Responsável pela manutenção</b></legend><small class="muted">Quem acompanha o pagamento da associação e a manutenção da matrícula no curso. Deixe em branco se for a mesma pessoa.</small>
+  <div class="field" style="margin-top:.6rem"><label for="f-fnome">Nome completo</label><input id="f-fnome" type="text" autocomplete="off"></div>
+  <div class="field"><label for="f-fcpf">CPF</label><input id="f-fcpf" type="text" inputmode="numeric" autocomplete="off"></div>
+  <div class="field"><label for="f-ftel">Telefone com DDD</label><input id="f-ftel" type="tel" inputmode="tel"></div></fieldset>
+ <div class="field"><label class="row" style="font-weight:400;align-items:flex-start"><input id="f-lgpd" type="checkbox" style="margin-top:.35rem"> <span>Autorizo o uso destes dados para a matrícula e o acompanhamento do curso (LGPD).</span></label></div>`;
  if(m==='cadastro'&&r==='professor')f=`<div class="field"><label for="f-nome">Nome completo</label><input id="f-nome" type="text"></div><div class="field"><label for="f-form">Formação</label><input id="f-form" type="text" placeholder="Ex.: Administração, Logística"></div>`+f;
  if(m==='cadastro'&&r==='empresa')f=`<div class="field"><label for="f-nome">Razão social</label><input id="f-nome" type="text"></div><div class="field"><label for="f-cnpj">CNPJ</label><input id="f-cnpj" type="text" inputmode="numeric"></div>
  <div class="grid g3" style="gap:.6rem"><div class="field"><label for="f-func">Funcionários</label><input id="f-func" type="number" min="0" value="50"></div><div class="field"><label for="f-ges">Gestão/diretoria</label><input id="f-ges" type="number" min="0" value="5"></div><div class="field"><label for="f-sup">Nível superior/técnico</label><input id="f-sup" type="number" min="0" value="5"></div></div>`+f+
@@ -591,11 +606,25 @@ function submitAuth(){
   return go('painel',tabIni(r));
  }
  const email=v('f-email').trim(),senha=v('f-senha'),nome=v('f-nome').trim();
+ keepForm();
  if(!nome||!email||senha.length<3){S.err='Preencha nome, e-mail e uma senha com pelo menos 3 caracteres.';return render()}
  if(DB.users.some(x=>x.email.toLowerCase()===email.toLowerCase())){S.err='Este e-mail já está cadastrado.';return render()}
  const base={id:uid(),role:r,nome,email,senha,criadoEm:new Date().toISOString().slice(0,10)};
- if(r==='aluno'&&!TMP.foto){S.err='Envie a foto do aluno para concluir o cadastro.';return render()}
- if(r==='aluno')Object.assign(base,{foto:TMP.foto,operacao:v('f-op'),nasc:v('f-nasc'),pcd:document.getElementById('f-pcd').checked,pago:false});
+ const bad=m=>{keepForm();S.err=m;render()};
+ if(r==='aluno'&&!TMP.foto)return bad('Envie a foto do aluno para concluir o cadastro.');
+ if(r==='aluno'){
+  const nd=ptD(v('f-nasc').trim());if(!nd)return bad('Informe a data de nascimento no formato dd/mm/aaaa.');
+  const hoje=new Date();let idade=hoje.getFullYear()-nd.getFullYear();if(hoje<new Date(hoje.getFullYear(),nd.getMonth(),nd.getDate()))idade--;
+  const dig=x=>x.replace(/\D/g,''),rn=v('f-rnome').trim(),rc=dig(v('f-rcpf')),rt=dig(v('f-rtel')),par=v('f-rpar'),fc=dig(v('f-fcpf')),fn=v('f-fnome').trim(),ft=dig(v('f-ftel'));
+  if(!rn||rc.length!==11||rt.length<10)return bad('Preencha nome, CPF (11 números) e telefone com DDD do responsável pela matrícula.');
+  if(idade<18&&par.startsWith('Próprio'))return bad('Para menores de 18 anos, o responsável pela matrícula precisa ser pai, mãe, familiar ou tutor.');
+  if((fn||fc||ft)&&(!fn||fc.length!==11||ft.length<10))return bad('Responsável pela manutenção: preencha nome, CPF (11 números) e telefone, ou deixe tudo em branco.');
+  if(!document.getElementById('f-lgpd').checked)return bad('Marque a autorização de uso dos dados para concluir a matrícula.');
+  Object.assign(base,{foto:TMP.foto,operacao:v('f-op'),nasc:v('f-nasc').trim(),pcd:document.getElementById('f-pcd').checked,pago:false,tel:v('f-tel').trim(),escolaridade:v('f-esc'),
+   resp:{nome:rn,cpf:v('f-rcpf').trim(),parentesco:par,tel:v('f-rtel').trim(),email:v('f-rmail').trim()},
+   respFin:fn?{mesmo:false,nome:fn,cpf:v('f-fcpf').trim(),tel:v('f-ftel').trim()}:{mesmo:true},
+   matricula:'MAT-'+new Date().getFullYear()+'-'+hcod(base.id).slice(-5),matriculaEm:today()});
+ }
  else if(r==='professor'){Object.assign(base,{formacao:v('f-form').trim()});DB.profs.push({id:base.id,nome,email,formacao:base.formacao})}
  else{
   if(!document.getElementById('f-ctr').checked){S.err='Aceite o contrato de 24 meses para concluir o cadastro da empresa.';return render()}
@@ -616,7 +645,7 @@ function aJornada(u){
  const pend=b.rows.filter(r=>r.disp&&r.best===null);
  const sess=grade.flatMap(m=>(m.sessoes||[]).filter(s=>hm(s.ini)!==null).map(s=>({...s,m}))).sort((x,y)=>DIAS.indexOf(x.dia)-DIAS.indexOf(y.dia)||hm(x.ini)-hm(y.ini)).slice(0,6);
  const st=ST[b.status];
- return `<div class="card" style="display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center">${av(u,'big')}<div style="flex:1;min-width:220px"><div class="row"><span class="pill">Aprendiz · Lei 10.097</span>${u.pcd?'<span class="pill ok">PCD</span>':''}${u.pago?'<span class="pill ok">Associado</span>':'<span class="pill warn">Associação pendente</span>'}</div><h2 style="margin-top:.5rem">${esc(u.nome)}</h2><span class="muted">Curso: ${esc(opNome(u.operacao))}</span></div><div class="card tile" style="min-width:200px;box-shadow:none;background:var(--soft)"><span>Situação</span><div style="margin-top:.4rem"><span class="pill ${st[0]}">${st[1]}</span></div><span>Frequência mínima: 75%</span></div></div>
+ return `<div class="card" style="display:flex;gap:1.2rem;flex-wrap:wrap;align-items:center">${av(u,'big')}<div style="flex:1;min-width:220px"><div class="row"><span class="pill">Aprendiz · Lei 10.097</span>${u.pcd?'<span class="pill ok">PCD</span>':''}${u.pago?'<span class="pill ok">Associado</span>':'<span class="pill warn">Associação pendente</span>'}</div><h2 style="margin-top:.5rem">${esc(u.nome)}</h2><span class="muted">Curso: ${esc(opNome(u.operacao))} · Matrícula ${esc(u.matricula||'—')}</span></div><div class="card tile" style="min-width:200px;box-shadow:none;background:var(--soft)"><span>Situação</span><div style="margin-top:.4rem"><span class="pill ${st[0]}">${st[1]}</span></div><span>Frequência mínima: 75%</span></div></div>
  <div class="grid pgrid" style="margin-top:1rem"><div class="card"><div class="eyebrow">Jornada de aprendizagem</div><div class="row sp" style="align-items:flex-end"><h3>Carga horária concluída</h3><div class="big" style="font-family:var(--fd);font-size:2.6rem;font-weight:800;color:var(--brand)">${pc}%</div></div>
   <div class="bar" style="margin:.6rem 0"><i style="width:${pc}%"></i></div><div class="row sp"><span class="muted">${doneH} h realizadas</span><span class="muted">Meta: ${totH} h</span></div>
   <div class="grid g2" style="margin-top:1rem"><div class="card tile" style="box-shadow:none;background:var(--soft)"><span>Presença nas aulas</span><b>${b.freq}%</b><div class="bar"><i style="width:${b.freq}%"></i></div><span>${b.feitas} de ${b.total} aulas</span></div><div class="card tile" style="box-shadow:none;background:var(--soft)"><span>Média das provas</span><b>${b.media===null?'-':b.media}</b><span>${b.feitasProvas} de ${b.disp} prova(s) feitas · ${b.conceito}</span></div></div></div>
@@ -792,7 +821,7 @@ function dirPanel(u){
  ${pend?`<div class="card" style="margin-top:1rem"><span class="pill warn">${pend} dúvida(s) sem resposta</span> <button class="btn sm" data-a="tab" data-t="duvidas" style="margin-left:.5rem">Responder</button></div>`:''}
  <div class="card tbl" style="margin-top:1rem"><h3>Acompanhamento dos aprendizes</h3><div class="row" style="margin:.6rem 0"><button class="btn ${!S.fc?'':'ghost'} sm" data-a="fcurso" data-id="">Todos (${al.length})</button>${cursos().map(o=>`<button class="btn ${S.fc===o.id?'':'ghost'} sm" data-a="fcurso" data-id="${o.id}">${esc(o.nome)} (${al.filter(x=>x.operacao===o.id).length})</button>`).join('')}</div>
  ${(()=>{const l=al.filter(x=>!S.fc||x.operacao===S.fc);return l.length?`<table style="min-width:700px"><thead><tr><th>Aluno</th><th>Curso</th><th>Progresso</th><th>Presença</th><th>Média</th><th>Situação</th></tr></thead><tbody>${l.map(x=>{const bl=boletim(x),s2=ST[bl.status];return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(x,'sm')}<b>${esc(x.nome)}</b> ${x.pcd?'<span class="pill">PCD</span>':''}</div></td><td>${esc(opNome(x.operacao))}</td><td style="min-width:120px">${bl.total?Math.round(bl.feitas/bl.total*100):0}%<div class="bar"><i style="width:${bl.total?bl.feitas/bl.total*100:0}%"></i></div></td><td>${bl.freq}%</td><td>${bl.media===null?'-':bl.media}</td><td><span class="pill ${s2[0]}">${s2[1]}</span></td></tr>`}).join('')}</tbody></table>`:'<p class="muted">Nenhum aluno neste curso.</p>'})()}</div>`;
- if(S.tab==='alunos')b=`<div class="card tbl"><table><thead><tr><th>Aluno</th><th>Operação</th><th>Associação</th><th>Presença</th><th></th></tr></thead><tbody>${al.map(x=>`<tr><td><div class="row" style="flex-wrap:nowrap">${av(x,'sm')}<div><b>${esc(x.nome)}</b><br><span class="muted">${esc(x.email)}</span> ${x.pcd?'<span class="pill">PCD</span>':''}</div></div></td><td>${opNome(x.operacao)}</td><td>${x.pago?'<span class="pill ok">Paga</span>':'<span class="pill warn">Pendente</span>'}</td><td style="min-width:130px">${freq(x)}%<div class="bar"><i style="width:${freq(x)}%"></i></div></td><td><button class="btn ghost sm" data-a="delu" data-id="${x.id}">Excluir</button></td></tr>`).join('')}</tbody></table></div>
+ if(S.tab==='alunos')b=`<div class="card tbl"><table><thead><tr><th>Aluno</th><th>Matrícula e curso</th><th>Responsáveis</th><th>Associação</th><th>Presença</th><th></th></tr></thead><tbody>${al.map(x=>`<tr><td><div class="row" style="flex-wrap:nowrap">${av(x,'sm')}<div><b>${esc(x.nome)}</b><br><span class="muted">${esc(x.email)}</span> ${x.pcd?'<span class="pill">PCD</span>':''}</div></div></td><td><b>${esc(x.matricula||'—')}</b><br><span class="muted">${opNome(x.operacao)}</span></td><td>${x.resp?`<b>${esc(x.resp.nome)}</b> <span class="muted">(${esc(x.resp.parentesco)})</span><br><span class="muted">${esc(x.resp.tel)}</span><br><span class="muted">Manutenção: ${x.respFin&&!x.respFin.mesmo?esc(x.respFin.nome)+' · '+esc(x.respFin.tel):'mesma pessoa'}</span>`:'<span class="muted">Não informado</span>'}</td><td>${x.pago?'<span class="pill ok">Paga</span>':'<span class="pill warn">Pendente</span>'}</td><td style="min-width:130px">${freq(x)}%<div class="bar"><i style="width:${freq(x)}%"></i></div></td><td><button class="btn ghost sm" data-a="delu" data-id="${x.id}">Excluir</button></td></tr>`).join('')}</tbody></table></div>
  <div class="card" style="margin-top:1rem"><h3>Conferência de acessos por selfie</h3><p class="muted">Compare a selfie do login com a foto do cadastro.</p>${DB.acessos.length?[...DB.acessos].reverse().slice(0,12).map(a=>{const x=DB.users.find(z=>z.id===a.alunoId)||{nome:'(removido)'};return `<div class="row" style="padding:.7rem 0;border-top:1px solid var(--line);gap:1rem">${av(x)}<img class="av" src="${a.selfie}" alt="Selfie do acesso"><div style="flex:1;min-width:160px"><b>${esc(x.nome)}</b><br><span class="muted">${new Date(a.quando).toLocaleString('pt-BR')}</span></div>${a.status?`<span class="pill ${a.status==='ok'?'ok':'bad'}">${a.status==='ok'?'Confere':'Suspeito'}</span>`:`<button class="btn sm" data-a="acesso" data-id="${a.id}" data-s="ok">Confere</button><button class="btn ghost sm" data-a="acesso" data-id="${a.id}" data-s="bad">Suspeito</button>`}</div>`}).join(''):'<p style="margin-top:.6rem">Nenhum acesso com selfie ainda.</p>'}</div>`;
  if(S.tab==='empresas')b=`<div class="card tbl"><table><thead><tr><th>Empresa</th><th>Quadro</th><th>Cota</th><th>Vagas</th><th>Contrato</th><th>Assinatura</th></tr></thead><tbody>${em.map(x=>{const c=cota(x.func,x.gestao,x.superior,10),t=DB.vagas.filter(v=>v.empId===x.id).reduce((s,v)=>s+v.qtd,0);return `<tr><td><b>${esc(x.nome)}</b><br><span class="muted">${esc(x.cnpj)}</span></td><td>${x.func} (base ${c.base})</td><td>${c.min} a ${c.max}</td><td>${t} ${t<c.min?'<span class="pill warn">abaixo</span>':t>c.max?'<span class="pill bad">acima</span>':'<span class="pill ok">ok</span>'}</td><td>${x.meses} meses · ${brl(t*DB.cfg.taxaManut)}/mês</td><td>${x.contra?'<span class="pill ok">Ativo</span>':x.ass?`<span class="pill warn">Assinado</span> <button class="btn sm" data-a="contrass" data-id="${x.id}">Homologar</button>`:'<span class="pill">Aguardando empresa</span>'}</td></tr>`}).join('')}</tbody></table></div>`;
  if(S.tab==='fin')b=finTab();
@@ -1216,7 +1245,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('change',async e=>{
  const id=e.target.id,f0=e.target.files&&e.target.files[0];
  if(f0&&(id==='f-foto'||id==='v-selfie'||id==='p-foto')){
-  try{const d=await resize(f0);if(id==='f-foto'){TMP.foto=d}else if(id==='v-selfie'){TMP.selfie=d}else{const u=me();u.foto=d;save()}render()}catch(err){toast('Não foi possível ler a imagem')}return}
+  try{const d=await resize(f0);if(id==='f-foto'){TMP.foto=d;keepForm()}else if(id==='v-selfie'){TMP.selfie=d}else{const u=me();u.foto=d;save()}render()}catch(err){toast('Não foi possível ler a imagem')}return}
  if(e.target.id==='c-logo'&&e.target.files[0]){
   const f=e.target.files[0];if(f.size>800000)return toast('Imagem grande demais. Use até 800 KB.');
   const r=new FileReader();r.onload=()=>{DB.cfg.logo=r.result;save();render();toast('Logomarca atualizada')};r.readAsDataURL(f);
