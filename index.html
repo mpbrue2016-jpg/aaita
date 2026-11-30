@@ -407,10 +407,24 @@ function aCurriculo(u){
 }
 function ensureEnvio(alunoId,empId,por){let x=DB.envios.find(y=>y.alunoId===alunoId&&y.empId===empId);if(!x){x={id:uid(),alunoId,empId,por,em:new Date().toISOString(),canais:[],gostou:null,aval:'',nota:''};DB.envios.push(x)}return x}
 const CANAL={plataforma:'Painel da empresa',email:'E-mail',whatsapp:'WhatsApp'};
+function porCurso(l){const ids=DB.cursos.map(c=>c.id);const m={};l.forEach(a=>{(m[a.operacao]=m[a.operacao]||[]).push(a)});return Object.keys(m).sort((x,y)=>(ids.indexOf(x)<0?99:ids.indexOf(x))-(ids.indexOf(y)<0?99:ids.indexOf(y))).map(id=>({id,nome:(DB.cursos.find(c=>c.id===id)||{}).nome||id||'Sem curso',l:m[id]}))}
+function batchBar(lista,emps){
+ const ids=Object.keys(S.pick||{}).filter(k=>S.pick[k]&&lista.some(a=>a.id===k));
+ const n=ids.length;
+ if(!lista.length)return '';
+ if(!n)return `<div class="card" style="margin-top:1rem;background:var(--soft)"><b>Seleção em lote:</b> <span class="muted">marque os currículos (ou use "Selecionar todos do curso") para enviar vários de uma vez a uma empresa.</span> <button class="btn ghost sm" data-a="pickall" style="margin-left:.5rem">Selecionar todos os ${lista.length} listados</button></div>`;
+ const eid=S.batchEmp&&emps.some(e=>e.id===S.batchEmp)?S.batchEmp:(emps[0]||{}).id,emp=emps.find(e=>e.id===eid)||{};
+ const al=ids.map(i=>DB.users.find(x=>x.id===i)).filter(Boolean);
+ const txt=`Olá! Seguem ${al.length} currículo(s) de alunos da A.A.I.T.A & PCD para suas vagas de aprendiz.\n\n`+al.map((a,i)=>`--- ${i+1}. ---\n${cvTexto(a,true)}`).join('\n\n');
+ const w=waUrl(emp.whatsapp,txt),m=emp.email?mailUrl(emp.email,al.length+' currículo(s) de alunos aprendizes - A.A.I.T.A & PCD',txt):'';
+ const lk=(h,t,c,cls)=>h?`<a class="btn ${cls} sm" href="${h}" target="_blank" rel="noopener noreferrer" data-a="logbatch" data-c="${c}">${t}</a>`:`<button class="btn ghost sm" disabled title="Sem contato cadastrado">${t}</button>`;
+ return `<div class="card" style="margin-top:1rem;border-color:var(--brand);position:sticky;top:.5rem;z-index:5"><div class="row sp" style="flex-wrap:wrap;gap:.5rem"><b>${n} currículo(s) selecionado(s)</b><button class="btn ghost sm" data-a="pickclear">Limpar seleção</button></div>
+ <div class="field" style="margin-top:.6rem"><label for="be">Enviar os selecionados para a empresa</label><select id="be" data-batchemp="1">${emps.map(e=>`<option value="${e.id}" ${e.id===eid?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></div>
+ <div class="row"><button class="btn sm" data-a="batchpainel" ${emp.id?'':'disabled'}>Enviar pelo painel da empresa</button>${lk(m,'Enviar por e-mail','email','ghost')}${lk(w,'WhatsApp da empresa','whatsapp','sun')}</div></div>`}
 function selPanel(u){
  const tabs=[['banco','Banco de currículos'],['retornos','Retornos das empresas'],['contatos','Contatos']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='banco';
- const als=DB.users.filter(x=>x.role==='aluno'),emps=DB.users.filter(x=>x.role==='empresa');
+ const als=DB.users.filter(x=>x.role==='aluno'),emps=DB.users.filter(x=>x.role==='empresa'&&(!x.aprov||x.aprov==='aprovado'));
  let b='';
  if(S.tab==='banco'){
   const fa=S.sfa||'todos',fc=S.sfc||'';
@@ -419,17 +433,18 @@ function selPanel(u){
   b=`<div class="card"><div class="row sp"><h3>Banco de currículos</h3><span class="muted">${com.length} currículo(s) autorizado(s) · ${als.length-com.length} aluno(s) sem currículo</span></div>
   <div class="row" style="margin-top:.6rem">${[['todos','Todos'],['apto','Aptos'],['nao','Não aptos (em formação)']].map(x=>`<button class="btn ${fa===x[0]?'':'ghost'} sm" data-a="sfa" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
   <div class="row" style="margin-top:.5rem"><button class="btn ${!fc?'':'ghost'} sm" data-a="sfc" data-id="">Todos os cursos</button>${DB.cursos.map(c=>`<button class="btn ${fc===c.id?'':'ghost'} sm" data-a="sfc" data-id="${c.id}">${esc(c.nome)}</button>`).join('')}</div></div>
-  ${lista.length?lista.map(a=>{
+  ${batchBar(lista,emps)}
+  ${lista.length?porCurso(lista).map(g=>`<div class="row sp" style="margin-top:1.6rem;align-items:center;flex-wrap:wrap;gap:.5rem"><h3 style="margin:0">${esc(g.nome)} <span class="pill">${g.l.length} currículo(s)</span></h3><button class="btn ghost sm" data-a="pickcurso" data-id="${g.id}">${g.l.every(a=>S.pick&&S.pick[a.id])?'Desmarcar todos do curso':'Selecionar todos do curso'}</button></div>`+g.l.map(a=>{
    const def=(emps.find(e=>DB.vagas.some(v=>v.empId===e.id&&v.op===a.operacao))||emps[0]||{}).id,eid=S.selEmp[a.id]||def,emp=emps.find(e=>e.id===eid)||{};
    const env=DB.envios.filter(x=>x.alunoId===a.id);
    const msgEmp=`Olá! Segue o currículo de um aluno da A.A.I.T.A & PCD para sua vaga de aprendiz.\n\n${cvTexto(a,true)}`;
    const wE=waUrl(emp.whatsapp,msgEmp),wA=waUrl(a.tel,`Olá, ${a.nome.split(' ')[0]}! Aqui é da A.A.I.T.A & PCD, sobre as vagas de jovem aprendiz.`);
    const lk=(href,txt,c,cls)=>href?`<a class="btn ${cls||'ghost'} sm" href="${href}" target="_blank" rel="noopener noreferrer" ${c?`data-a="logcanal" data-al="${a.id}" data-emp="${eid}" data-c="${c}"`:''}>${txt}</a>`:`<button class="btn ghost sm" disabled title="Sem contato cadastrado">${txt}</button>`;
-   return `<div class="card" style="margin-top:1rem">${cvCard(a,false)}
+   return `<div class="card" style="margin-top:1rem${S.pick&&S.pick[a.id]?';border-color:var(--brand)':''}"><label class="row" style="gap:.5rem;align-items:center;margin-bottom:.5rem;cursor:pointer"><input type="checkbox" data-pick="${a.id}" ${S.pick&&S.pick[a.id]?'checked':''}> <b>Selecionar este currículo</b></label>${cvCard(a,false)}
    <div class="field" style="margin-top:.8rem"><label for="se-${a.id}">Enviar para a empresa</label><select id="se-${a.id}" data-selemp="${a.id}">${emps.map(e=>`<option value="${e.id}" ${e.id===eid?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></div>
    <div class="row"><button class="btn sm" data-a="enviarCV" data-al="${a.id}" data-emp="${eid}" ${emp.id?'':'disabled'}>Enviar pelo painel da empresa</button>${lk(emp.email?mailUrl(emp.email,'Currículo de aluno aprendiz: '+a.nome,msgEmp):'','Enviar por e-mail','email')}${lk(wE,'WhatsApp da empresa','whatsapp','sun')}</div>
    <div class="row" style="margin-top:.5rem"><span class="muted">Falar com o aluno:</span>${lk(wA,'WhatsApp do aluno')}${lk(a.email?mailUrl(a.email,'Vagas de jovem aprendiz','Olá, '+a.nome.split(' ')[0]+'!'):'','E-mail do aluno')}</div>
-   ${env.length?`<div class="row" style="margin-top:.6rem">${env.map(e=>{const em=DB.users.find(x=>x.id===e.empId)||{},st=envioStatus(e);return `<span class="pill ${st[0]}">${esc(em.nome||'Empresa')}: ${st[1]}${e.gostou===true?' · gostou':e.gostou===false?' · não gostou':''}</span>`}).join('')}</div>`:''}</div>`}).join(''):'<div class="card" style="margin-top:1rem"><p class="muted">Nenhum currículo neste filtro. Os alunos entram no banco ao preencher o currículo e autorizar o compartilhamento.</p></div>'}`;
+   ${env.length?`<div class="row" style="margin-top:.6rem">${env.map(e=>{const em=DB.users.find(x=>x.id===e.empId)||{},st=envioStatus(e);return `<span class="pill ${st[0]}">${esc(em.nome||'Empresa')}: ${st[1]}${e.gostou===true?' · gostou':e.gostou===false?' · não gostou':''}</span>`}).join('')}</div>`:''}</div>`}).join('')).join(''):'<div class="card" style="margin-top:1rem"><p class="muted">Nenhum currículo neste filtro. Os alunos entram no banco ao preencher o currículo e autorizar o compartilhamento.</p></div>'}`;
  }
  if(S.tab==='retornos'){
   const en=DB.envios,g=en.filter(e=>e.gostou===true).length,ng=en.filter(e=>e.gostou===false).length,ap=en.filter(e=>e.aval==='apto').length,na=en.filter(e=>e.aval==='nao_apto').length;
@@ -1329,6 +1344,10 @@ document.addEventListener('click',e=>{
  else if(a==='aval'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){e.aval=e.aval===t.dataset.v?'':t.dataset.v;save();render()}}
  else if(a==='notaEnvio'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){e.nota=(document.getElementById('nt-'+e.id)||{}).value.trim();save();render();toast('Observação salva')}}
  else if(a==='addsel'){const n=(document.getElementById('sel-nome')||{}).value.trim(),m=(document.getElementById('sel-email')||{}).value.trim();if(!n||!m){toast('Informe nome e e-mail');return}if(DB.users.some(x=>x.email.toLowerCase()===m.toLowerCase())){toast('E-mail já cadastrado');return}DB.users.push({id:uid(),role:'selecionador',nome:n,email:m,senha:'123'});save();render();toast('Selecionador adicionado')}
+ else if(a==='pickcurso'){S.pick=S.pick||{};const ls=DB.users.filter(x=>x.role==='aluno'&&x.cv&&x.cv.ok&&x.operacao===t.dataset.id);const all=ls.every(x=>S.pick[x.id]);ls.forEach(x=>{S.pick[x.id]=!all});render()}
+ else if(a==='pickall'){S.pick=S.pick||{};DB.users.filter(x=>x.role==='aluno'&&x.cv&&x.cv.ok&&(!S.sfc||x.operacao===S.sfc)&&((S.sfa||'todos')==='todos'||((S.sfa)==='apto')===situacaoAssoc(x).apto)).forEach(x=>S.pick[x.id]=true);render()}
+ else if(a==='pickclear'){S.pick={};render()}
+ else if(a==='batchpainel'||a==='logbatch'){const eid=S.batchEmp||(DB.users.find(x=>x.role==='empresa'&&(!x.aprov||x.aprov==='aprovado'))||{}).id;const c=a==='logbatch'?t.dataset.c:'plataforma';let n=0;Object.keys(S.pick||{}).filter(k=>S.pick[k]).forEach(k=>{const e=ensureEnvio(k,eid,u.id);e.canais.push({c,em:new Date().toISOString()});n++});save();if(a==='batchpainel'){render();toast(n+' currículo(s) disponíveis no painel da empresa')}else setTimeout(render,250);return}
  else if(a==='sgrp'){S.sg=t.dataset.v;S.sq='';render()}
  else if(a==='afil'){S.af=t.dataset.f;render()}
  else if(a==='aprovar'){const x=DB.users.find(y=>y.id===t.dataset.id);if(x){x.aprov=t.dataset.v;save();render();toast({aprovado:'Acesso aprovado',recusado:'Cadastro recusado',suspenso:'Acesso suspenso'}[t.dataset.v])}}
@@ -1416,7 +1435,9 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{if(e.target.id==='play'||e.target.closest('#play'))togglePlay()});
 document.addEventListener('change',e=>{const d=e.target.dataset||{};
- if(d.sq!==undefined){S.sq=e.target.value;return render()}
+ if(d.pick){S.pick=S.pick||{};S.pick[d.pick]=e.target.checked;return render()}
+  if(d.batchemp){S.batchEmp=e.target.value;return render()}
+  if(d.sq!==undefined){S.sq=e.target.value;return render()}
   if(d.selemp){S.selEmp=S.selEmp||{};S.selEmp[d.selemp]=e.target.value;return render()}
  if(d.hf){S.hf[d.hf]=e.target.value;return render()}
  if(d.pm){DB.cursos.flatMap(c=>c.materias).find(x=>x.id===d.pm).prof=e.target.value;save();return render()}
