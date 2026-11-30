@@ -273,7 +273,7 @@ const nv=v=>Math.max(0,parseInt(v,10)||0);
 
 /* ================= Navegação ================= */
 function go(page,tab,scroll){
- S.page=page;S.err='';if(tab!==undefined)S.tab=tab;S.aula=null;S.prova=null;stopPlayer();
+ S.page=page;S.err='';S.info='';if(tab!==undefined)S.tab=tab;S.aula=null;S.prova=null;stopPlayer();
  try{history.replaceState(null,'','#'+page)}catch(e){}
  render();
  if(scroll){const el=document.getElementById(scroll);if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}else window.scrollTo(0,0);
@@ -453,6 +453,15 @@ function empCurriculos(u){
   <div class="row" style="margin-top:.6rem;flex-wrap:nowrap"><input id="nt-${e.id}" type="text" aria-label="Observação sobre o candidato" placeholder="Observação (opcional)" value="${esc(e.nota||'')}" style="flex:1"><button class="btn ghost sm" data-a="notaEnvio" data-id="${e.id}">Salvar</button></div>
   <div class="row" style="margin-top:.6rem">${w?`<a class="btn sun sm" href="${w}" target="_blank" rel="noopener noreferrer">WhatsApp do candidato</a>`:''}<a class="btn ghost sm" href="${mailUrl(a.email,'Vaga de aprendiz: '+u.nome,'Olá, '+a.nome.split(' ')[0]+'!')}" target="_blank" rel="noopener noreferrer">E-mail do candidato</a></div></div>`}).join(''):'<div class="card" style="margin-top:1rem"><p class="muted">Nenhum currículo recebido ainda. O selecionador da associação envia os currículos aptos para as suas vagas.</p></div>'}`;
 }
+function npend(){return DB.users.filter(x=>x.aprov==='pendente').length}
+const APROV_ROT={aluno:'Aluno',empresa:'Empresa',professor:'Professor',selecionador:'Selecionador'};
+function aprovCard(){
+ const f=S.af||'pendente',L=DB.users.filter(x=>x.role!=='diretoria'&&(x.aprov||'aprovado')===f).sort((a,b)=>(b.criadoEm||'').localeCompare(a.criadoEm||''));
+ const cnt=k=>DB.users.filter(x=>x.role!=='diretoria'&&(x.aprov||'aprovado')===k).length;
+ const filt=[['pendente','Pendentes'],['aprovado','Ativos'],['recusado','Recusados'],['suspenso','Suspensos']].map(x=>`<button class="btn ${f===x[0]?'':'ghost'} sm" data-a="afil" data-f="${x[0]}">${x[1]} (${cnt(x[0])})</button>`).join('');
+ const acoes=u=>f==='pendente'?`<button class="btn sm" data-a="aprovar" data-id="${u.id}" data-v="aprovado">Aprovar</button> <button class="btn ghost sm" data-a="aprovar" data-id="${u.id}" data-v="recusado">Recusar</button>`:f==='aprovado'?`<button class="btn ghost sm" data-a="aprovar" data-id="${u.id}" data-v="suspenso">Suspender</button>`:`<button class="btn sm" data-a="aprovar" data-id="${u.id}" data-v="aprovado">${f==='suspenso'?'Reativar':'Aprovar'}</button>`;
+ const det=u=>u.role==='empresa'?esc((u.cnpj||'')+(u.whatsapp?' · WhatsApp '+u.whatsapp:'')):u.role==='aluno'?esc((u.operacao?'Curso: '+u.operacao:'')+(u.escolaridade?' · '+u.escolaridade:'')+(u.pcd?' · PCD':'')):esc(u.formacao||'');
+ return `<div class="card" style="margin-top:1rem"><h3>Aprovação de acessos</h3><p class="muted">Cadastros de alunos, empresas e professores só ativam depois da sua aprovação. Selecionadores são criados em Configurações e já entram ativos.</p><div class="row" style="gap:.5rem;margin:.6rem 0;flex-wrap:wrap">${filt}</div>${L.length?`<div class="tbl"><table><thead><tr><th>Tipo</th><th>Nome</th><th>E-mail</th><th>Detalhes</th><th>Cadastro</th><th></th></tr></thead><tbody>${L.map(u=>`<tr><td>${APROV_ROT[u.role]||u.role}</td><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${det(u)}</td><td>${u.criadoEm?u.criadoEm.split('-').reverse().join('/'):'-'}</td><td>${acoes(u)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Nenhum cadastro nesta situação.</p>'}</div>`}
 function selCard(){
  const ss=DB.users.filter(x=>x.role==='selecionador');
  return `<div class="card" style="margin-top:1rem"><h3>Selecionadores</h3><p class="muted" style="margin-top:.4rem">Pessoas da associação que escolhem currículos e enviam às empresas. A senha inicial é 123.</p>${ss.map(x=>`<div class="kv"><span>${esc(x.nome)}<br><small>${esc(x.email)}</small></span>${x.id==='sel-demo'?'':`<button class="btn ghost sm" data-a="delsel" data-id="${x.id}">Remover</button>`}</div>`).join('')}
@@ -762,7 +771,7 @@ function auth(){
  if(m==='cadastro'&&r==='aluno')f+=`<div class="field"><small>Ao cadastrar, você segue para o checkout da associação, sem impostos.</small></div>`;
  return `<section class="auth card"><h2>${m==='cadastro'?'Criar cadastro':'Entrar no painel'}</h2>
  <div class="tabs" role="tablist" style="margin-top:1rem">${['aluno','empresa','professor','selecionador','diretoria'].map(x=>`<button role="tab" aria-selected="${x===r}" data-a="role" data-r="${x}">${x==='aluno'?'Aluno':x==='empresa'?'Empresa':x==='professor'?'Professor':x==='selecionador'?'Selecionador':'Diretoria'}</button>`).join('')}</div>
- ${S.err?`<div class="err" role="alert">${esc(S.err)}</div>`:''}
+ ${S.info?`<div class="card" style="margin:.6rem 0" role="status">${esc(S.info)}</div>`:''}${S.err?`<div class="err" role="alert">${esc(S.err)}</div>`:''}
  <form id="authform" novalidate>${f}<button class="btn" type="submit" style="width:100%">${m==='cadastro'?'Criar cadastro':'Entrar'}</button></form>
  <div class="row" style="margin-top:1rem">${canReg?`<button class="btn ghost sm" data-a="mode" data-m="${m==='cadastro'?'entrar':'cadastro'}">${m==='cadastro'?'Já tenho cadastro':'Criar cadastro'}</button>`:`<span class="muted" style="font-size:.9rem">O acesso da diretoria é criado por outro diretor.</span>`}</div>
  ${m==='entrar'?`<div class="demo"><span class="muted" style="font-size:.88rem;width:100%">Conta de demonstração (senha 123):</span><button class="btn ghost sm" data-a="fill" data-e="${demo}">Preencher ${demo}</button></div>`:''}</section>`;
@@ -773,6 +782,9 @@ function submitAuth(){
  if(S.authMode==='entrar'){
   const u=DB.users.find(x=>x.role===r&&x.email.toLowerCase()===v('f-email').trim().toLowerCase()&&x.senha===v('f-senha'));
   if(!u){S.err='E-mail ou senha incorretos para este tipo de acesso.';return render()}
+  if(u.aprov==='pendente'){S.err='Seu cadastro ainda aguarda aprovação da diretoria. Você poderá entrar assim que for aprovado.';return render()}
+  if(u.aprov==='recusado'){S.err='Seu cadastro não foi aprovado pela diretoria. Entre em contato com a associação.';return render()}
+  if(u.aprov==='suspenso'){S.err='Seu acesso está suspenso pela diretoria. Entre em contato com a associação.';return render()}
   if(r==='aluno'&&u.foto){S.pend=u.id;TMP.selfie=null;S.err='';return render()}
   S.user=u.id;try{sessionStorage.setItem('aaita-u',u.id)}catch(e){}
   return go('painel',tabIni(r));
@@ -781,7 +793,7 @@ function submitAuth(){
  keepForm();
  if(!nome||!email||senha.length<3){S.err='Preencha nome, e-mail e uma senha com pelo menos 3 caracteres.';return render()}
  if(DB.users.some(x=>x.email.toLowerCase()===email.toLowerCase())){S.err='Este e-mail já está cadastrado.';return render()}
- const base={id:uid(),role:r,nome,email,senha,criadoEm:new Date().toISOString().slice(0,10)};
+ const base={id:uid(),role:r,nome,email,senha,criadoEm:new Date().toISOString().slice(0,10),aprov:'pendente'};
  const bad=m=>{keepForm();S.err=m;render()};
  if(r==='aluno'&&!TMP.foto)return bad('Envie a foto do aluno para concluir o cadastro.');
  if(r==='aluno'){
@@ -807,8 +819,7 @@ function submitAuth(){
   if(v('f-wpp').replace(/\D/g,'').length<10)return bad('Informe o WhatsApp da empresa com DDD. Os recibos são enviados para ele.');
   Object.assign(base,{whatsapp:v('f-wpp').trim(),cnpj:v('f-cnpj'),func:nv(v('f-func')),gestao:nv(v('f-ges')),superior:nv(v('f-sup')),contratoEm:new Date().toISOString().slice(0,10),meses:24});
  }
- DB.users.push(base);save();TMP.foto=null;S.user=base.id;try{sessionStorage.setItem('aaita-u',base.id)}catch(e){}
- go('painel',r==='aluno'?'checkout':tabIni(r));toast('Cadastro criado');
+ DB.users.push(base);save();TMP.foto=null;S.fv={};S.authMode='entrar';S.info='Cadastro enviado! A diretoria da A.A.I.T.A & PCD vai analisar e ativar o seu acesso. Depois da aprovação, entre com o e-mail e a senha cadastrados.';render();toast('Cadastro enviado para aprovação');
 }
 
 
@@ -986,7 +997,7 @@ function empresaPanel(u){
 
 /* ================= DIRETORIA ================= */
 function dirPanel(u){
- const tabs=[['visao','Visão geral'],['alunos','Alunos'],['cursos','Cursos'],['horarios','Professores e horários'],['videos','Vídeos'],['provas','Provas'],['boletins','Boletins'],['empresas','Empresas'],['fin','Financeiro'],['duvidas','Dúvidas'],['config','Configurações']];
+ const tabs=[['visao','Visão geral'],['alunos','Alunos'],['cursos','Cursos'],['horarios','Professores e horários'],['videos','Vídeos'],['provas','Provas'],['boletins','Boletins'],['aprov','Aprovações'+(npend()?' ('+npend()+')':'')],['empresas','Empresas'],['fin','Financeiro'],['duvidas','Dúvidas'],['config','Configurações']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='visao';
  const al=DB.users.filter(x=>x.role==='aluno'),em=DB.users.filter(x=>x.role==='empresa');
  const vagas=DB.vagas.reduce((s,v)=>s+v.qtd,0);
@@ -1013,6 +1024,7 @@ function dirPanel(u){
  if(S.tab==='config')b=`<div class="grid g2"><div class="card"><h3>Valores</h3><div class="field" style="margin-top:.6rem"><label for="c-assoc">Taxa de associação do aluno (R$, sem impostos)</label><input id="c-assoc" type="number" min="0" step="0.01" value="${DB.cfg.taxaAssoc}"></div><div class="field"><label for="c-man">Taxa mensal de manutenção por aprendiz (R$)</label><input id="c-man" type="number" min="0" step="0.01" value="${DB.cfg.taxaManut}"></div><button class="btn" data-a="salvarcfg">Salvar valores</button></div>
  <div class="card"><h3>Logomarca</h3><p class="muted">Aparece no cabeçalho, nos vídeos e nos comprovantes de presença.</p><div style="width:90px;height:90px;margin:.8rem 0">${logo()}</div><div class="field"><label for="c-logo">Enviar imagem da logomarca (PNG ou JPG)</label><input id="c-logo" type="file" accept="image/*"></div>${DB.cfg.logo?'<button class="btn ghost sm" data-a="semlogo">Voltar à logo padrão</button>':''}</div>
  <div class="card"><h3>Novo diretor</h3><form id="dirform"><div class="field"><label for="n-nome">Nome</label><input id="n-nome" type="text"></div><div class="field"><label for="n-email">E-mail</label><input id="n-email" type="email"></div><div class="field"><label for="n-senha">Senha</label><input id="n-senha" type="password"></div><button class="btn" type="submit">Criar acesso de diretor</button></form></div></div>`;
+ if(S.tab==='aprov')b+=aprovCard();
  if(S.tab==='config')b+=selCard()+demoCard();
  return `<div class="band"><div class="wrap"><div class="panel-head"><div class="who"><div class="eyebrow" style="color:var(--brand)">Painel da diretoria</div><h2>${esc(u.nome)}</h2></div></div>
  <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-a="tab" data-t="${t[0]}">${t[1]}${t[0]==='duvidas'&&pend?` (${pend})`:''}</button>`).join('')}</div><div style="padding-bottom:2.5rem">${b}</div></div></div>`;
@@ -1308,6 +1320,8 @@ document.addEventListener('click',e=>{
  else if(a==='aval'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){e.aval=e.aval===t.dataset.v?'':t.dataset.v;save();render()}}
  else if(a==='notaEnvio'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){e.nota=(document.getElementById('nt-'+e.id)||{}).value.trim();save();render();toast('Observação salva')}}
  else if(a==='addsel'){const n=(document.getElementById('sel-nome')||{}).value.trim(),m=(document.getElementById('sel-email')||{}).value.trim();if(!n||!m){toast('Informe nome e e-mail');return}if(DB.users.some(x=>x.email.toLowerCase()===m.toLowerCase())){toast('E-mail já cadastrado');return}DB.users.push({id:uid(),role:'selecionador',nome:n,email:m,senha:'123'});save();render();toast('Selecionador adicionado')}
+ else if(a==='afil'){S.af=t.dataset.f;render()}
+ else if(a==='aprovar'){const x=DB.users.find(y=>y.id===t.dataset.id);if(x){x.aprov=t.dataset.v;save();render();toast({aprovado:'Acesso aprovado',recusado:'Cadastro recusado',suspenso:'Acesso suspenso'}[t.dataset.v])}}
  else if(a==='delsel'){DB.users=DB.users.filter(x=>x.id!==t.dataset.id);save();render()}
  else if(a==='fcurso'){S.fc=t.dataset.id||'';render()}
  else if(a==='cursel'){S.cs=t.dataset.id||'';render();window.scrollTo(0,0)}

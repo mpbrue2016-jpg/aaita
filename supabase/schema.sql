@@ -7,6 +7,7 @@ create extension if not exists pgcrypto;
 create type papel as enum ('aluno','empresa','professor','selecionador','diretoria');
 create type canal_envio as enum ('painel','email','whatsapp');
 create type avaliacao as enum ('em_analise','apto','nao_apto');
+create type situacao_acesso as enum ('pendente','aprovado','recusado','suspenso');
 
 -- Perfis (1:1 com auth.users no Supabase; id = auth.uid())
 create table perfis (
@@ -15,6 +16,9 @@ create table perfis (
   nome text not null,
   email text not null unique,
   telefone text,
+  acesso situacao_acesso not null default 'pendente', -- ativação aprovada pela diretoria
+  aprovado_por uuid references perfis(id),
+  aprovado_em timestamptz,
   criado_em timestamptz not null default now()
 );
 
@@ -147,7 +151,7 @@ create table contratos_assinaturas (
 
 -- ===== Segurança (RLS) =====
 create or replace function papel_atual() returns papel language sql stable security definer as
-$$ select papel from perfis where id = auth.uid() $$;
+$$ select papel from perfis where id = auth.uid() and acesso = 'aprovado' $$;
 
 alter table perfis enable row level security;
 alter table alunos enable row level security;
