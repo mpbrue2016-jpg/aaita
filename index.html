@@ -408,7 +408,7 @@ function aCurriculo(u){
 function ensureEnvio(alunoId,empId,por){let x=DB.envios.find(y=>y.alunoId===alunoId&&y.empId===empId);if(!x){x={id:uid(),alunoId,empId,por,em:new Date().toISOString(),canais:[],gostou:null,aval:'',nota:''};DB.envios.push(x)}return x}
 const CANAL={plataforma:'Painel da empresa',email:'E-mail',whatsapp:'WhatsApp'};
 function selPanel(u){
- const tabs=[['banco','Banco de currículos'],['retornos','Retornos das empresas'],['empresas','Empresas']];
+ const tabs=[['banco','Banco de currículos'],['retornos','Retornos das empresas'],['contatos','Contatos']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='banco';
  const als=DB.users.filter(x=>x.role==='aluno'),emps=DB.users.filter(x=>x.role==='empresa');
  let b='';
@@ -436,8 +436,17 @@ function selPanel(u){
   b=`<div class="grid g4"><div class="card tile"><span>Currículos enviados</span><b>${en.length}</b></div><div class="card tile"><span>Empresas que gostaram</span><b>${g}</b></div><div class="card tile"><span>Empresas que não gostaram</span><b>${ng}</b></div><div class="card tile"><span>Aptos / não aptos pela empresa</span><b>${ap} / ${na}</b></div></div>
   <div class="card tbl" style="margin-top:1rem"><h3>Retorno por currículo</h3>${en.length?`<table style="min-width:760px"><thead><tr><th>Aluno</th><th>Empresa</th><th>Enviado</th><th>Canais</th><th>Gostou?</th><th>Avaliação</th><th>Observação</th></tr></thead><tbody>${en.slice().reverse().map(e=>{const a=DB.users.find(x=>x.id===e.alunoId)||{},em=DB.users.find(x=>x.id===e.empId)||{},st=envioStatus(e);return `<tr><td><b>${esc(a.nome||'-')}</b></td><td>${esc(em.nome||'-')}</td><td>${new Date(e.em).toLocaleDateString('pt-BR')}</td><td>${[...new Set((e.canais||[]).map(c=>CANAL[c.c]||c.c))].join(', ')||'-'}</td><td>${e.gostou===true?'<span class="pill ok">Gostou</span>':e.gostou===false?'<span class="pill bad">Não gostou</span>':'<span class="pill">Sem resposta</span>'}</td><td><span class="pill ${st[0]}">${st[1]}</span></td><td>${esc(e.nota||'')}</td></tr>`}).join('')}</tbody></table>`:'<p class="muted" style="margin-top:.6rem">Nenhum currículo enviado ainda.</p>'}</div>`;
  }
- if(S.tab==='empresas'){
-  b=`<div class="card tbl"><h3>Contato das empresas</h3><table style="min-width:640px"><thead><tr><th>Empresa</th><th>Vagas</th><th>Currículos enviados</th><th>Contato</th></tr></thead><tbody>${emps.map(e=>`<tr><td><b>${esc(e.nome)}</b><br><span class="muted">${esc(e.email)}${e.whatsapp?' · '+esc(e.whatsapp):''}</span></td><td>${empQtd(e.id)}</td><td>${DB.envios.filter(x=>x.empId===e.id).length}</td><td>${waUrl(e.whatsapp)?`<a class="btn sun sm" href="${waUrl(e.whatsapp,'Olá! Aqui é da A.A.I.T.A & PCD.')}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:''} <a class="btn ghost sm" href="${mailUrl(e.email,'A.A.I.T.A & PCD','')}" target="_blank" rel="noopener noreferrer">E-mail</a></td></tr>`).join('')}</tbody></table></div>`;
+ if(S.tab==='contatos'){
+  const g=S.sg||'emp',q=(S.sq||'').toLowerCase().trim(),ativo=x=>!x.aprov||x.aprov==='aprovado';
+  const lista=(g==='emp'?emps:als).filter(ativo).filter(x=>!q||(x.nome+' '+x.email+' '+(x.cnpj||'')+' '+(x.tel||x.whatsapp||'')).toLowerCase().includes(q));
+  const tel=x=>g==='emp'?x.whatsapp:x.tel;
+  const bt=(x,t,href,cls,rot)=>href?`<a class="btn ${cls} sm" href="${href}" target="_blank" rel="noopener noreferrer">${rot}</a>`:`<button class="btn ghost sm" disabled title="Sem ${t} cadastrado">${rot}</button>`;
+  const acoes=(nome,tl,em)=>bt(0,'telefone',digs(tl).length>=10?'tel:+55'+digs(tl).replace(/^55(?=\d{10,11}$)/,''):'','ghost','Ligar')+' '+bt(0,'WhatsApp',waUrl(tl,'Olá, '+nome+'! Aqui é da A.A.I.T.A & PCD.'),'sun','WhatsApp')+' '+bt(0,'e-mail',em?mailUrl(em,'A.A.I.T.A & PCD',''):'','ghost','E-mail');
+  const linhas=lista.map(x=>{
+   if(g==='emp')return `<tr><td><b>${esc(x.nome)}</b><br><span class="muted">${esc(x.cnpj||'')}</span></td><td>${esc(x.whatsapp||'-')}</td><td>${esc(x.email)}</td><td>${empQtd(x.id)} vaga(s) · ${DB.envios.filter(e=>e.empId===x.id).length} currículo(s)</td><td>${acoes(x.nome,x.whatsapp,x.email)}</td></tr>`;
+   const r=x.resp&&x.resp.tel?`<br><span class="muted">Responsável: ${esc(x.resp.nome||'')} · ${esc(x.resp.tel)}</span><br>${bt(0,'telefone',waUrl(x.resp.tel,'Olá! Aqui é da A.A.I.T.A & PCD, sobre o(a) aluno(a) '+x.nome+'.'),'ghost','WhatsApp do responsável')}`:'';
+   return `<tr><td><b>${esc(x.nome)}</b><br><span class="muted">${esc(x.operacao||'')}${x.pcd?' · PCD':''}</span></td><td>${esc(x.tel||'-')}</td><td>${esc(x.email)}</td><td>${r||'<span class="muted">-</span>'}</td><td>${acoes(x.nome,x.tel,x.email)}</td></tr>`}).join('');
+  b=`<div class="card tbl"><h3>Contatos diretos</h3><div class="row" style="gap:.5rem;margin:.6rem 0;flex-wrap:wrap;align-items:center">${[['emp','Empresas ('+emps.filter(ativo).length+')'],['alu','Alunos ('+als.filter(ativo).length+')']].map(x=>`<button class="btn ${g===x[0]?'':'ghost'} sm" data-a="sgrp" data-v="${x[0]}">${x[1]}</button>`).join('')}<input id="sel-q" type="search" data-sq="1" value="${esc(S.sq||'')}" placeholder="Buscar por nome, e-mail ou telefone" aria-label="Buscar contato" style="flex:1;min-width:180px"></div><table style="min-width:760px"><thead><tr><th>${g==='emp'?'Empresa':'Aluno'}</th><th>${g==='emp'?'WhatsApp':'Telefone / WhatsApp'}</th><th>E-mail</th><th>${g==='emp'?'Situação':'Responsável'}</th><th>Contato direto</th></tr></thead><tbody>${linhas||'<tr><td colspan="5" class="muted">Nenhum contato encontrado.</td></tr>'}</tbody></table></div>`;
  }
  return `<div class="band"><div class="wrap"><div class="panel-head"><div class="who"><div class="eyebrow" style="color:var(--brand)">Painel do selecionador</div><h2>${esc(u.nome)}</h2></div></div>
  <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div style="padding-bottom:2.5rem">${b}</div></div></div>`;
@@ -1320,6 +1329,7 @@ document.addEventListener('click',e=>{
  else if(a==='aval'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){e.aval=e.aval===t.dataset.v?'':t.dataset.v;save();render()}}
  else if(a==='notaEnvio'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){e.nota=(document.getElementById('nt-'+e.id)||{}).value.trim();save();render();toast('Observação salva')}}
  else if(a==='addsel'){const n=(document.getElementById('sel-nome')||{}).value.trim(),m=(document.getElementById('sel-email')||{}).value.trim();if(!n||!m){toast('Informe nome e e-mail');return}if(DB.users.some(x=>x.email.toLowerCase()===m.toLowerCase())){toast('E-mail já cadastrado');return}DB.users.push({id:uid(),role:'selecionador',nome:n,email:m,senha:'123'});save();render();toast('Selecionador adicionado')}
+ else if(a==='sgrp'){S.sg=t.dataset.v;S.sq='';render()}
  else if(a==='afil'){S.af=t.dataset.f;render()}
  else if(a==='aprovar'){const x=DB.users.find(y=>y.id===t.dataset.id);if(x){x.aprov=t.dataset.v;save();render();toast({aprovado:'Acesso aprovado',recusado:'Cadastro recusado',suspenso:'Acesso suspenso'}[t.dataset.v])}}
  else if(a==='delsel'){DB.users=DB.users.filter(x=>x.id!==t.dataset.id);save();render()}
@@ -1406,7 +1416,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{if(e.target.id==='play'||e.target.closest('#play'))togglePlay()});
 document.addEventListener('change',e=>{const d=e.target.dataset||{};
- if(d.selemp){S.selEmp=S.selEmp||{};S.selEmp[d.selemp]=e.target.value;return render()}
+ if(d.sq!==undefined){S.sq=e.target.value;return render()}
+  if(d.selemp){S.selEmp=S.selEmp||{};S.selEmp[d.selemp]=e.target.value;return render()}
  if(d.hf){S.hf[d.hf]=e.target.value;return render()}
  if(d.pm){DB.cursos.flatMap(c=>c.materias).find(x=>x.id===d.pm).prof=e.target.value;save();return render()}
  if(d.sm){const m=DB.cursos.flatMap(c=>c.materias).find(x=>x.id===d.sm);m.sessoes[+d.si][d.sk]=e.target.value;save();return render()}
