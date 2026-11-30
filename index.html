@@ -223,7 +223,7 @@ const gradeDe=op=>materiasAll().filter(m=>m.ops[0]==='*'||m.ops.includes(op));
 const aulasDe=op=>gradeDe(op).flatMap(m=>m.aulas);
 const EIXOS={'Psicologia e Ética Profissional':'Comunicação e desenvolvimento profissional','Redação Comercial':'Comunicação e desenvolvimento profissional','Matemática Financeira':'Fundamentos quantitativos e financeiros','Introdução a Administração':'Gestão e empreendedorismo','Gestão Empresarial':'Gestão e empreendedorismo','Administração e Marketing':'Mercado e relacionamento comercial','Administração de Materiais e Produtos':'Logística, materiais e operações','Contabilidade Geral':'Contabilidade e controles','Direito e Legislação':'Legislação e relações de trabalho','Administração Financeira':'Gestão financeira e economia','Economia e Mercado de Capitais':'Gestão financeira e economia','Administração de Recursos Humanos':'Gestão de pessoas'};
 const ORDEM_ADM=Object.keys(EIXOS);
-function migrate(d){d.profs=d.profs||[];d.users.forEach(u=>{if(u.role==='aluno'){u.hist=u.hist||[];u.situacaoCurso=u.situacaoCurso||'vigente'}if(u.role==='aluno'&&!u.matricula){u.matricula='MAT-'+(u.criadoEm||'2026').slice(0,4)+'-'+hcod(u.id).slice(-5);u.matriculaEm=u.matriculaEm||'—'}});if(d.cfg&&d.cfg.demoMode===undefined)d.cfg.demoMode=true;
+function migrate(d){d.profs=d.profs||[];d.envios=d.envios||[];if(!d.selDemo){d.selDemo=1;if(!d.users.some(x=>x.email==='selecionador@demo'))d.users.push({id:'sel-demo',role:'selecionador',nome:'Selecionador Demonstração',email:'selecionador@demo',senha:'123'})}d.users.forEach(u=>{if(u.role==='aluno'){u.hist=u.hist||[];u.situacaoCurso=u.situacaoCurso||'vigente'}if(u.role==='aluno'&&!u.matricula){u.matricula='MAT-'+(u.criadoEm||'2026').slice(0,4)+'-'+hcod(u.id).slice(-5);u.matriculaEm=u.matriculaEm||'—'}});if(d.cfg&&d.cfg.demoMode===undefined)d.cfg.demoMode=true;
  if(!d.profDemo){d.profDemo=1;if(!d.users.some(x=>x.email==='professor@demo')){const pid='p-demo';d.profs.push({id:pid,nome:'Professor Demonstração',email:'professor@demo',formacao:'Docente da associação'});const c=d.cursos[0];if(c)c.materias.slice(0,3).forEach(m=>{if(!m.prof)m.prof=pid})}}
  d.profs.forEach(p=>{if(!d.users.some(x=>x.id===p.id))d.users.push({id:p.id,role:'professor',nome:p.nome,email:p.email||'',senha:p.senha||'123'})});d.videos=d.videos||{};d.obs=d.obs||{};d.cursos.forEach(c=>{c.materias.forEach(m=>{if(c.id==='administracao'&&!m.eixo&&EIXOS[m.nome])m.eixo=EIXOS[m.nome];if(m.nome==='Introdução a Administração')m.nome='Introdução à Administração';m.sessoes=m.sessoes||[];m.prof=m.prof||''});
  if(c.id==='administracao'&&c.materias.every(m=>m.eixo)&&!c.ordenado){const o=ORDEM_ADM.map(n=>n==='Introdução a Administração'?'Introdução à Administração':n);c.materias.sort((a,b)=>o.indexOf(a.nome)-o.indexOf(b.nome));c.ordenado=true}});return d}
@@ -251,7 +251,7 @@ const av=(u,c='')=>u&&u.foto?`<img class="av ${c}" src="${u.foto}" alt="Foto de 
 let S={page:'home',pend:null,tab:'',user:null,authRole:'aluno',authMode:'entrar',err:'',aula:null,prova:null,simm:{total:120,gestao:8,superior:12,pct:10,op:'logistica',hh:'6',vt:0,sm:1621}};
 try{const u=sessionStorage.getItem('aaita-u');if(u)S.user=u}catch(e){}
 const me=()=>DB.users.find(u=>u.id===S.user);
-const tabIni=r=>({diretoria:'visao',empresa:'resumo',professor:'turmas'})[r]||'jornada';
+const tabIni=r=>({diretoria:'visao',empresa:'resumo',professor:'turmas',selecionador:'banco'})[r]||'jornada';
 function hcod(t){let h=7;for(let i=0;i<t.length;i++)h=(h*33+t.charCodeAt(i))>>>0;return h.toString(36).toUpperCase().padStart(7,'0')}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
@@ -290,7 +290,7 @@ function render(){
  else if(S.page==='cursos')body=cursosPage();
  else if(S.page==='validar')body=validarPage();
  else if(S.page==='entrar')body=auth();
- else if(S.page==='painel'&&u)body=u.role==='aluno'?alunoPanel(u):u.role==='empresa'?empresaPanel(u):u.role==='professor'?profPanel(u):dirPanel(u);
+ else if(S.page==='painel'&&u)body=u.role==='aluno'?alunoPanel(u):u.role==='empresa'?empresaPanel(u):u.role==='professor'?profPanel(u):u.role==='selecionador'?selPanel(u):dirPanel(u);
  else body=auth();
  document.getElementById('app').innerHTML=header(u)+`<main>${body}</main>`+footer()+(S.rec?reciboModal():'');
  if(S.fv){const fv=S.fv;S.fv=null;Object.keys(fv).forEach(k=>{const e=document.getElementById(k);if(e&&e.type!=='file'){if(e.type==='checkbox')e.checked=fv[k];else e.value=fv[k]}})}
@@ -311,7 +311,7 @@ function header(u){
 }
 function demoBar(u){
  if(DB.cfg.demoMode===false)return '';
- const R=[['aluno','Aluno'],['empresa','Empresa'],['professor','Professor'],['diretoria','Diretoria']];
+ const R=[['aluno','Aluno'],['empresa','Empresa'],['professor','Professor'],['selecionador','Selecionador'],['diretoria','Diretoria']];
  return `<div class="demobar" role="region" aria-label="Modo apresentação"><div class="wrap row" style="align-items:center;gap:.5rem"><b>Modo apresentação</b><span class="muted">abra qualquer tela sem senha:</span>${R.map(r=>`<button class="btn ${u&&u.role===r[0]?'':'ghost'} sm" data-a="demover" data-r="${r[0]}">${r[1]}</button>`).join('')}</div></div>`;
 }
 function footer(){return `<footer class="band"><div class="wrap row sp"><span>© A.A.I.T.A & PCD. Protótipo de demonstração: dados salvos apenas neste navegador.</span><span class="row"><button class="btn ghost sm" data-a="lei">Lei do Aprendiz</button><button class="btn ghost sm" data-a="validar">Validar certificado</button></span><span>Acessibilidade: letras ajustáveis, alto contraste e navegação por teclado.</span></div></footer>`}
@@ -353,6 +353,9 @@ function demoLoad(){
   als.filter(a=>a.operacao===v.op).slice(0,3).forEach(a=>DB.cands.push({alunoId:a.id,vagaId:v.id,demo:1}));
   const meses=Math.max(0,(Y-new Date(e.contratoEm+'T12:00:00').getFullYear())*12+M-new Date(e.contratoEm+'T12:00:00').getMonth());
   for(let k=0;k<meses;k++)DB.pagos[e.id+'-'+k]={data:dstr(Y,M-meses+k+1,10),forma:'Demonstração',valor:q*DB.cfg.taxaManut,demo:1}});
+ // currículos e envios
+ als.forEach((a,i)=>{a.cv={obj:'Primeira vaga de aprendiz em '+opNome(a.operacao).toLowerCase(),res:'Jovem dedicado, com vontade de aprender e crescer na empresa.',hab:'informática básica, trabalho em equipe, comunicação',exp:'Curso de informática básica (40 h). Voluntariado na escola.',cid:'São Paulo',disp:['Manhã','Tarde','Integral'][i%3],ok:i%5!==4}});
+ als.filter(a=>a.cv.ok).slice(0,8).forEach((a,i)=>{const emp=emps[i%emps.length],e={id:'dm-en'+i,alunoId:a.id,empId:emp.id,por:'sel-demo',em:new Date(Y,M,2+i,12).toISOString(),canais:[{c:['plataforma','email','whatsapp'][i%3],em:new Date(Y,M,2+i,12).toISOString()}],gostou:[true,false,null,true][i%4],aval:['apto','nao_apto','','apto'][i%4],nota:['Perfil adequado.','Buscamos outro perfil.','',''][i%4],demo:1};DB.envios.push(e)});
  // dúvidas
  const a0=gradeDe(als[0].operacao)[0];if(a0&&a0.aulas[0]){DB.duvidas.push({id:'dm-d1',alunoId:als[0].id,aulaId:a0.aulas[0].id,texto:'Pode repetir o exemplo de conferência de estoque?',resp:'',data:today(),demo:1});DB.duvidas.push({id:'dm-d2',alunoId:als[1].id,aulaId:a0.aulas[0].id,texto:'Qual a diferença entre inventário rotativo e geral?',resp:'O rotativo conta parte do estoque em ciclos; o geral conta tudo de uma vez.',data:today(),demo:1})}
  save();
@@ -360,13 +363,101 @@ function demoLoad(){
 function demoClear(){
  const ids=new Set(DB.users.filter(x=>x.demo).map(x=>x.id));
  DB.users=DB.users.filter(x=>!x.demo);DB.profs=DB.profs.filter(x=>!x.demo);
- ['vagas','presencas','notas','duvidas','cands'].forEach(k=>{DB[k]=DB[k].filter(x=>!x.demo)});
+ ['vagas','presencas','notas','duvidas','cands','envios'].forEach(k=>{DB[k]=DB[k].filter(x=>!x.demo)});
  Object.keys(DB.pagos).forEach(k=>{if(DB.pagos[k].demo)delete DB.pagos[k]});
  DB.cursos.forEach(c=>c.materias.forEach(m=>{if(ids.has(m.prof))m.prof=''}));
  save();
 }
 
 
+
+
+/* ================= Currículos: banco, seleção e retorno das empresas ================= */
+const digs=x=>String(x||'').replace(/\D/g,'');
+const waUrl=(tel,txt)=>{const d=digs(tel);return d.length>=10?'https://wa.me/'+(d.length<=11?'55':'')+d+(txt?'?text='+encodeURIComponent(txt):''):''};
+const mailUrl=(to,sub,body)=>'mailto:'+encodeURIComponent(to||'')+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(body);
+function situacaoAssoc(a){const b=boletim(a);return{apto:b.status==='apto',b}}
+function cvTexto(a,contato){
+ const cv=a.cv||{},{apto,b}=situacaoAssoc(a),id=idadeAnos(a.nasc);
+ const L=[`Currículo: ${a.nome}`,`Curso: ${opNome(a.operacao)}`,`Situação na associação: ${apto?'APTO':'Em formação'} (presença ${b.freq}%, média ${b.media===null?'sem notas':b.media})`];
+ if(id!==null)L.push(`Idade: ${id} anos`);if(cv.cid)L.push(`Cidade: ${cv.cid}`);if(cv.disp)L.push(`Disponibilidade: ${cv.disp}`);
+ if(a.pcd)L.push('Pessoa com deficiência: sim');
+ if(cv.obj)L.push(`Objetivo: ${cv.obj}`);if(cv.res)L.push(`Resumo: ${cv.res}`);if(cv.hab)L.push(`Habilidades: ${cv.hab}`);if(cv.exp)L.push(`Experiências: ${cv.exp}`);
+ if(contato){if(a.tel)L.push(`Telefone: ${a.tel}`);L.push(`E-mail: ${a.email}`)}
+ return L.join('\n');
+}
+function cvCard(a,contato){
+ const cv=a.cv||{},{apto,b}=situacaoAssoc(a),id=idadeAnos(a.nasc);
+ return `<div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:.8rem">${av(a,'big')}<div style="flex:1;min-width:0"><b style="font-size:1.1rem">${esc(a.nome)}</b> ${a.pcd?'<span class="pill">PCD</span>':''}<br><span class="muted">${esc(opNome(a.operacao))}${id!==null?' · '+id+' anos':''}${cv.cid?' · '+esc(cv.cid):''}${cv.disp?' · '+esc(cv.disp):''}</span><div class="row" style="margin-top:.4rem"><span class="pill ${apto?'ok':'warn'}">${apto?'Apto pela associação':'Em formação'}</span><span class="pill">Presença ${b.freq}%</span><span class="pill">Média ${b.media===null?'-':b.media}</span></div></div></div>
+ ${cv.obj?`<p style="margin-top:.6rem"><b>Objetivo:</b> ${esc(cv.obj)}</p>`:''}${cv.res?`<p><b>Resumo:</b> ${esc(cv.res)}</p>`:''}${cv.hab?`<p><b>Habilidades:</b> ${esc(cv.hab)}</p>`:''}${cv.exp?`<p><b>Experiências:</b> ${esc(cv.exp)}</p>`:''}${contato?`<p class="muted">Contato: ${esc(a.tel||'sem telefone')} · ${esc(a.email)}</p>`:''}`;
+}
+function envioStatus(e){return e.aval==='apto'?['ok','Apto pela empresa']:e.aval==='nao_apto'?['bad','Não selecionado desta vez']:['warn','Em análise']}
+function aCurriculo(u){
+ const cv=u.cv||{},envs=DB.envios.filter(x=>x.alunoId===u.id);
+ return `<div class="grid pgrid"><div class="card"><h3>Meu currículo</h3><p class="muted">Preencha para entrar no banco de currículos. Quem seleciona na associação envia o currículo às empresas parceiras.</p>
+ <div class="field" style="margin-top:.6rem"><label for="cv-obj">Objetivo</label><input id="cv-obj" type="text" value="${esc(cv.obj||'')}" placeholder="Ex.: primeira vaga de aprendiz em logística"></div>
+ <div class="field"><label for="cv-res">Sobre mim</label><textarea id="cv-res" rows="3">${esc(cv.res||'')}</textarea></div>
+ <div class="field"><label for="cv-hab">Habilidades (separe por vírgula)</label><input id="cv-hab" type="text" value="${esc(cv.hab||'')}" placeholder="Ex.: informática básica, trabalho em equipe"></div>
+ <div class="field"><label for="cv-exp">Experiências e cursos</label><textarea id="cv-exp" rows="3">${esc(cv.exp||'')}</textarea></div>
+ <div class="grid g2"><div class="field"><label for="cv-cid">Cidade</label><input id="cv-cid" type="text" value="${esc(cv.cid||'')}"></div><div class="field"><label for="cv-disp">Disponibilidade</label><select id="cv-disp">${['Manhã','Tarde','Noite','Integral'].map(o=>`<option ${cv.disp===o?'selected':''}>${o}</option>`).join('')}</select></div></div>
+ <div class="field"><label class="row" style="font-weight:400;align-items:flex-start"><input id="cv-ok" type="checkbox" ${cv.ok?'checked':''} style="margin-top:.35rem"> <span>Autorizo a associação a compartilhar meu currículo, meu telefone e e-mail e meu desempenho no curso (presença, média e situação) com empresas parceiras${u.pcd?', incluindo a informação de que sou pessoa com deficiência':''}.</span></label></div>
+ <button class="btn" data-a="salvarCV">Salvar currículo</button></div>
+ <div class="card"><h3>Como as empresas veem</h3>${cvCard(u,true)}${cv.ok?'<p><span class="pill ok">No banco de currículos</span></p>':'<p><span class="pill warn">Fora do banco: falta a autorização</span></p>'}</div></div>
+ <div class="card" style="margin-top:1rem"><h3>Empresas que receberam meu currículo</h3>${envs.length?envs.map(e=>{const emp=DB.users.find(x=>x.id===e.empId)||{},st=envioStatus(e);return `<div class="kv"><span>${esc(emp.nome||'Empresa')}<br><small>Enviado em ${new Date(e.em).toLocaleDateString('pt-BR')}</small></span><span class="pill ${st[0]}">${st[1]}</span></div>`}).join(''):'<p class="muted" style="margin-top:.6rem">Seu currículo ainda não foi enviado a nenhuma empresa.</p>'}</div>`;
+}
+function ensureEnvio(alunoId,empId,por){let x=DB.envios.find(y=>y.alunoId===alunoId&&y.empId===empId);if(!x){x={id:uid(),alunoId,empId,por,em:new Date().toISOString(),canais:[],gostou:null,aval:'',nota:''};DB.envios.push(x)}return x}
+const CANAL={plataforma:'Painel da empresa',email:'E-mail',whatsapp:'WhatsApp'};
+function selPanel(u){
+ const tabs=[['banco','Banco de currículos'],['retornos','Retornos das empresas'],['empresas','Empresas']];
+ if(!tabs.some(t=>t[0]===S.tab))S.tab='banco';
+ const als=DB.users.filter(x=>x.role==='aluno'),emps=DB.users.filter(x=>x.role==='empresa');
+ let b='';
+ if(S.tab==='banco'){
+  const fa=S.sfa||'todos',fc=S.sfc||'';
+  const com=als.filter(a=>a.cv&&a.cv.ok),lista=com.filter(a=>(!fc||a.operacao===fc)&&(fa==='todos'||(fa==='apto')===situacaoAssoc(a).apto));
+  S.selEmp=S.selEmp||{};
+  b=`<div class="card"><div class="row sp"><h3>Banco de currículos</h3><span class="muted">${com.length} currículo(s) autorizado(s) · ${als.length-com.length} aluno(s) sem currículo</span></div>
+  <div class="row" style="margin-top:.6rem">${[['todos','Todos'],['apto','Aptos'],['nao','Não aptos (em formação)']].map(x=>`<button class="btn ${fa===x[0]?'':'ghost'} sm" data-a="sfa" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+  <div class="row" style="margin-top:.5rem"><button class="btn ${!fc?'':'ghost'} sm" data-a="sfc" data-id="">Todos os cursos</button>${DB.cursos.map(c=>`<button class="btn ${fc===c.id?'':'ghost'} sm" data-a="sfc" data-id="${c.id}">${esc(c.nome)}</button>`).join('')}</div></div>
+  ${lista.length?lista.map(a=>{
+   const def=(emps.find(e=>DB.vagas.some(v=>v.empId===e.id&&v.op===a.operacao))||emps[0]||{}).id,eid=S.selEmp[a.id]||def,emp=emps.find(e=>e.id===eid)||{};
+   const env=DB.envios.filter(x=>x.alunoId===a.id);
+   const msgEmp=`Olá! Segue o currículo de um aluno da A.A.I.T.A & PCD para sua vaga de aprendiz.\n\n${cvTexto(a,true)}`;
+   const wE=waUrl(emp.whatsapp,msgEmp),wA=waUrl(a.tel,`Olá, ${a.nome.split(' ')[0]}! Aqui é da A.A.I.T.A & PCD, sobre as vagas de jovem aprendiz.`);
+   const lk=(href,txt,c,cls)=>href?`<a class="btn ${cls||'ghost'} sm" href="${href}" target="_blank" rel="noopener noreferrer" ${c?`data-a="logcanal" data-al="${a.id}" data-emp="${eid}" data-c="${c}"`:''}>${txt}</a>`:`<button class="btn ghost sm" disabled title="Sem contato cadastrado">${txt}</button>`;
+   return `<div class="card" style="margin-top:1rem">${cvCard(a,false)}
+   <div class="field" style="margin-top:.8rem"><label for="se-${a.id}">Enviar para a empresa</label><select id="se-${a.id}" data-selemp="${a.id}">${emps.map(e=>`<option value="${e.id}" ${e.id===eid?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></div>
+   <div class="row"><button class="btn sm" data-a="enviarCV" data-al="${a.id}" data-emp="${eid}" ${emp.id?'':'disabled'}>Enviar pelo painel da empresa</button>${lk(emp.email?mailUrl(emp.email,'Currículo de aluno aprendiz: '+a.nome,msgEmp):'','Enviar por e-mail','email')}${lk(wE,'WhatsApp da empresa','whatsapp','sun')}</div>
+   <div class="row" style="margin-top:.5rem"><span class="muted">Falar com o aluno:</span>${lk(wA,'WhatsApp do aluno')}${lk(a.email?mailUrl(a.email,'Vagas de jovem aprendiz','Olá, '+a.nome.split(' ')[0]+'!'):'','E-mail do aluno')}</div>
+   ${env.length?`<div class="row" style="margin-top:.6rem">${env.map(e=>{const em=DB.users.find(x=>x.id===e.empId)||{},st=envioStatus(e);return `<span class="pill ${st[0]}">${esc(em.nome||'Empresa')}: ${st[1]}${e.gostou===true?' · gostou':e.gostou===false?' · não gostou':''}</span>`}).join('')}</div>`:''}</div>`}).join(''):'<div class="card" style="margin-top:1rem"><p class="muted">Nenhum currículo neste filtro. Os alunos entram no banco ao preencher o currículo e autorizar o compartilhamento.</p></div>'}`;
+ }
+ if(S.tab==='retornos'){
+  const en=DB.envios,g=en.filter(e=>e.gostou===true).length,ng=en.filter(e=>e.gostou===false).length,ap=en.filter(e=>e.aval==='apto').length,na=en.filter(e=>e.aval==='nao_apto').length;
+  b=`<div class="grid g4"><div class="card tile"><span>Currículos enviados</span><b>${en.length}</b></div><div class="card tile"><span>Empresas que gostaram</span><b>${g}</b></div><div class="card tile"><span>Empresas que não gostaram</span><b>${ng}</b></div><div class="card tile"><span>Aptos / não aptos pela empresa</span><b>${ap} / ${na}</b></div></div>
+  <div class="card tbl" style="margin-top:1rem"><h3>Retorno por currículo</h3>${en.length?`<table style="min-width:760px"><thead><tr><th>Aluno</th><th>Empresa</th><th>Enviado</th><th>Canais</th><th>Gostou?</th><th>Avaliação</th><th>Observação</th></tr></thead><tbody>${en.slice().reverse().map(e=>{const a=DB.users.find(x=>x.id===e.alunoId)||{},em=DB.users.find(x=>x.id===e.empId)||{},st=envioStatus(e);return `<tr><td><b>${esc(a.nome||'-')}</b></td><td>${esc(em.nome||'-')}</td><td>${new Date(e.em).toLocaleDateString('pt-BR')}</td><td>${[...new Set((e.canais||[]).map(c=>CANAL[c.c]||c.c))].join(', ')||'-'}</td><td>${e.gostou===true?'<span class="pill ok">Gostou</span>':e.gostou===false?'<span class="pill bad">Não gostou</span>':'<span class="pill">Sem resposta</span>'}</td><td><span class="pill ${st[0]}">${st[1]}</span></td><td>${esc(e.nota||'')}</td></tr>`}).join('')}</tbody></table>`:'<p class="muted" style="margin-top:.6rem">Nenhum currículo enviado ainda.</p>'}</div>`;
+ }
+ if(S.tab==='empresas'){
+  b=`<div class="card tbl"><h3>Contato das empresas</h3><table style="min-width:640px"><thead><tr><th>Empresa</th><th>Vagas</th><th>Currículos enviados</th><th>Contato</th></tr></thead><tbody>${emps.map(e=>`<tr><td><b>${esc(e.nome)}</b><br><span class="muted">${esc(e.email)}${e.whatsapp?' · '+esc(e.whatsapp):''}</span></td><td>${empQtd(e.id)}</td><td>${DB.envios.filter(x=>x.empId===e.id).length}</td><td>${waUrl(e.whatsapp)?`<a class="btn sun sm" href="${waUrl(e.whatsapp,'Olá! Aqui é da A.A.I.T.A & PCD.')}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:''} <a class="btn ghost sm" href="${mailUrl(e.email,'A.A.I.T.A & PCD','')}" target="_blank" rel="noopener noreferrer">E-mail</a></td></tr>`).join('')}</tbody></table></div>`;
+ }
+ return `<div class="band"><div class="wrap"><div class="panel-head"><div class="who"><div class="eyebrow" style="color:var(--brand)">Painel do selecionador</div><h2>${esc(u.nome)}</h2></div></div>
+ <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div style="padding-bottom:2.5rem">${b}</div></div></div>`;
+}
+function empCurriculos(u){
+ const mine=DB.envios.filter(x=>x.empId===u.id).slice().reverse();
+ const g=mine.filter(e=>e.gostou===true).length,ap=mine.filter(e=>e.aval==='apto').length;
+ return `<div class="grid g3"><div class="card tile"><span>Currículos recebidos</span><b>${mine.length}</b></div><div class="card tile"><span>Você gostou</span><b>${g}</b></div><div class="card tile"><span>Aptos para a vaga</span><b>${ap}</b></div></div>
+ ${mine.length?mine.map(e=>{const a=DB.users.find(x=>x.id===e.alunoId);if(!a)return '';const st=envioStatus(e),w=waUrl(a.tel,`Olá, ${a.nome.split(' ')[0]}! Somos da ${u.nome} e recebemos seu currículo pela A.A.I.T.A & PCD.`);
+  return `<div class="card" style="margin-top:1rem">${cvCard(a,true)}<div class="row" style="margin-top:.6rem"><span class="pill ${st[0]}">${st[1]}</span>${e.gostou===true?'<span class="pill ok">Você gostou</span>':e.gostou===false?'<span class="pill bad">Você não gostou</span>':''}</div>
+  <div class="row" style="margin-top:.6rem"><button class="btn ${e.gostou===true?'':'ghost'} sm" data-a="gostou" data-id="${e.id}" data-v="1" aria-pressed="${e.gostou===true}">Gostei do currículo</button><button class="btn ${e.gostou===false?'':'ghost'} sm" data-a="gostou" data-id="${e.id}" data-v="0" aria-pressed="${e.gostou===false}">Não gostei</button>
+  <button class="btn ${e.aval==='apto'?'':'ghost'} sm" data-a="aval" data-id="${e.id}" data-v="apto" aria-pressed="${e.aval==='apto'}">Apto</button><button class="btn ${e.aval==='nao_apto'?'':'ghost'} sm" data-a="aval" data-id="${e.id}" data-v="nao_apto" aria-pressed="${e.aval==='nao_apto'}">Não apto</button></div>
+  <div class="row" style="margin-top:.6rem;flex-wrap:nowrap"><input id="nt-${e.id}" type="text" aria-label="Observação sobre o candidato" placeholder="Observação (opcional)" value="${esc(e.nota||'')}" style="flex:1"><button class="btn ghost sm" data-a="notaEnvio" data-id="${e.id}">Salvar</button></div>
+  <div class="row" style="margin-top:.6rem">${w?`<a class="btn sun sm" href="${w}" target="_blank" rel="noopener noreferrer">WhatsApp do candidato</a>`:''}<a class="btn ghost sm" href="${mailUrl(a.email,'Vaga de aprendiz: '+u.nome,'Olá, '+a.nome.split(' ')[0]+'!')}" target="_blank" rel="noopener noreferrer">E-mail do candidato</a></div></div>`}).join(''):'<div class="card" style="margin-top:1rem"><p class="muted">Nenhum currículo recebido ainda. O selecionador da associação envia os currículos aptos para as suas vagas.</p></div>'}`;
+}
+function selCard(){
+ const ss=DB.users.filter(x=>x.role==='selecionador');
+ return `<div class="card" style="margin-top:1rem"><h3>Selecionadores</h3><p class="muted" style="margin-top:.4rem">Pessoas da associação que escolhem currículos e enviam às empresas. A senha inicial é 123.</p>${ss.map(x=>`<div class="kv"><span>${esc(x.nome)}<br><small>${esc(x.email)}</small></span>${x.id==='sel-demo'?'':`<button class="btn ghost sm" data-a="delsel" data-id="${x.id}">Remover</button>`}</div>`).join('')}
+ <div class="row" style="margin-top:.8rem;flex-wrap:nowrap"><input id="sel-nome" type="text" aria-label="Nome do selecionador" placeholder="Nome" style="flex:1"><input id="sel-email" type="email" aria-label="E-mail do selecionador" placeholder="E-mail" style="flex:1"><button class="btn sm" data-a="addsel">Adicionar</button></div></div>`;
+}
 
 /* ================= Recibo de pagamento ================= */
 const _U=['zero','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'],_D=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'],_C=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
@@ -643,8 +734,8 @@ function verifyView(){
 }
 function auth(){
  if(S.pend)return verifyView();
- const r=S.authRole,m=S.authMode,canReg=r!=='diretoria';
- const demo={aluno:'aluno@demo',empresa:'empresa@demo',professor:'professor@demo',diretoria:'diretor@demo'}[r];
+ const r=S.authRole,m=S.authMode,canReg=r!=='diretoria'&&r!=='selecionador';
+ const demo={aluno:'aluno@demo',empresa:'empresa@demo',professor:'professor@demo',selecionador:'selecionador@demo',diretoria:'diretor@demo'}[r];
  let f=`<div class="field"><label for="f-email">E-mail</label><input id="f-email" type="email" autocomplete="username"></div>
  <div class="field"><label for="f-senha">Senha</label><input id="f-senha" type="password" autocomplete="current-password"></div>`;
  if(m==='cadastro'&&r==='aluno')f=`<div class="field"><label for="f-foto">Foto do aluno (rosto de frente)</label><div class="row">${TMP.foto?`<img class="av big" src="${TMP.foto}" alt="Prévia da foto">`:''}<input id="f-foto" type="file" accept="image/*" capture="user" style="flex:1;min-width:200px"></div><small>Escolha uma foto da galeria ou tire uma agora pelo celular.</small></div><div class="field"><label for="f-nome">Nome completo</label><input id="f-nome" type="text"></div><div class="field"><label for="f-nasc">Data de nascimento</label><input id="f-nasc" type="text" placeholder="dd/mm/aaaa" inputmode="numeric"></div>
@@ -670,7 +761,7 @@ function auth(){
  `<div class="field"><label class="row" style="font-weight:400;align-items:flex-start"><input id="f-ctr" type="checkbox" style="margin-top:.35rem"> <span>Aceito o contrato de manutenção das aulas teóricas: pagamento mensal, <b>prazo mínimo de 24 meses</b>, valor por aprendiz definido pela diretoria (hoje ${brl(DB.cfg.taxaManut)}).</span></label></div>`;
  if(m==='cadastro'&&r==='aluno')f+=`<div class="field"><small>Ao cadastrar, você segue para o checkout da associação, sem impostos.</small></div>`;
  return `<section class="auth card"><h2>${m==='cadastro'?'Criar cadastro':'Entrar no painel'}</h2>
- <div class="tabs" role="tablist" style="margin-top:1rem">${['aluno','empresa','professor','diretoria'].map(x=>`<button role="tab" aria-selected="${x===r}" data-a="role" data-r="${x}">${x==='aluno'?'Aluno':x==='empresa'?'Empresa':x==='professor'?'Professor':'Diretoria'}</button>`).join('')}</div>
+ <div class="tabs" role="tablist" style="margin-top:1rem">${['aluno','empresa','professor','selecionador','diretoria'].map(x=>`<button role="tab" aria-selected="${x===r}" data-a="role" data-r="${x}">${x==='aluno'?'Aluno':x==='empresa'?'Empresa':x==='professor'?'Professor':x==='selecionador'?'Selecionador':'Diretoria'}</button>`).join('')}</div>
  ${S.err?`<div class="err" role="alert">${esc(S.err)}</div>`:''}
  <form id="authform" novalidate>${f}<button class="btn" type="submit" style="width:100%">${m==='cadastro'?'Criar cadastro':'Entrar'}</button></form>
  <div class="row" style="margin-top:1rem">${canReg?`<button class="btn ghost sm" data-a="mode" data-m="${m==='cadastro'?'entrar':'cadastro'}">${m==='cadastro'?'Já tenho cadastro':'Criar cadastro'}</button>`:`<span class="muted" style="font-size:.9rem">O acesso da diretoria é criado por outro diretor.</span>`}</div>
@@ -749,13 +840,13 @@ function aJornada(u){
 /* ================= ALUNO ================= */
 const pres=(uid_)=>DB.presencas.filter(p=>p.alunoId===uid_);
 function alunoPanel(u){
- const tabs=[['jornada','Minha jornada'],['estudo','Minhas aulas'],['provas','Provas'],['presenca','Presença'],['boletim','Boletim'],['cert','Certificado'],['matricula','Matrícula'],['duvidas','Dúvidas'],['vagas','Vagas'],['checkout','Associação']];
+ const tabs=[['jornada','Minha jornada'],['estudo','Minhas aulas'],['provas','Provas'],['presenca','Presença'],['boletim','Boletim'],['curriculo','Currículo'],['cert','Certificado'],['matricula','Matrícula'],['duvidas','Dúvidas'],['vagas','Vagas'],['checkout','Associação']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='jornada';
  const aulas=aulasDe(u.operacao),feitas=pres(u.id).filter(p=>aulas.some(a=>a.id===p.aulaId)).length;
  const pc=aulas.length?Math.round(feitas/aulas.length*100):0;
  let c='';
  if(!u.pago&&S.tab!=='checkout'&&DB.cfg.demoMode===false)c=`<div class="card"><h3>Associação pendente</h3><p class="muted">As aulas são liberadas para alunos associados. Conclua o checkout para começar.</p><button class="btn sun" style="margin-top:.8rem" data-a="tab" data-t="checkout">Ir para o checkout</button></div>`;
- else c={jornada:aJornada,estudo:aEstudo,provas:aProvas,presenca:aPresenca,boletim:u=>boletimHtml(u,false),cert:aCert,matricula:aMatricula,duvidas:aDuvidas,vagas:aVagas,checkout:aCheckout}[S.tab](u);
+ else c={jornada:aJornada,estudo:aEstudo,provas:aProvas,presenca:aPresenca,boletim:u=>boletimHtml(u,false),cert:aCert,matricula:aMatricula,curriculo:aCurriculo,duvidas:aDuvidas,vagas:aVagas,checkout:aCheckout}[S.tab](u);
  return `<div class="band"><div class="wrap">
  <div class="panel-head">${av(u)}<div class="who"><div class="eyebrow" style="color:var(--brand)">Painel do aluno · ${opNome(u.operacao)}</div><h2>Olá, ${esc(u.nome.split(' ')[0])}</h2><label class="btn ghost sm" for="p-foto" style="margin-top:.4rem;cursor:pointer">${u.foto?'Trocar foto':'Adicionar foto'}</label><input id="p-foto" type="file" accept="image/*" capture="user" style="position:absolute;opacity:0;width:1px;height:1px"></div>
   <div class="card tile" style="min-width:220px"><span>Progresso da grade</span><b>${pc}%</b><div class="bar"><i style="width:${pc}%"></i></div></div></div>
@@ -872,7 +963,7 @@ function assinaturaCard(u){
  <p class="note">Assinatura eletrônica simples, com registro de nome, CPF, data e código. Não usa certificado ICP-Brasil nem gov.br; para validade jurídica plena, a versão real deve integrar um serviço de assinatura.</p></div>`;
 }
 function empresaPanel(u){
- const tabs=[['resumo','Resumo'],['vagas','Vagas e cotas'],['contrato','Contrato e mensalidades'],['simular','Simulador']];
+ const tabs=[['resumo','Resumo'],['vagas','Vagas e cotas'],['curriculos','Currículos recebidos'],['contrato','Contrato e mensalidades'],['simular','Simulador']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='resumo';
  const c=cota(u.func,u.gestao,u.superior,10),vs=DB.vagas.filter(v=>v.empId===u.id),tot=vs.reduce((s,v)=>s+v.qtd,0);
  const mens=tot*DB.cfg.taxaManut;
@@ -887,6 +978,7 @@ function empresaPanel(u){
   const parc=Array.from({length:6},(_,i)=>{const d=new Date(ini);d.setMonth(d.getMonth()+i);return{k:u.id+'-'+i,d:d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}});
   b=`<div class="grid g2"><div class="card"><h3>Contrato de manutenção das aulas teóricas</h3><div class="kv"><span>Início</span><b>${ini.toLocaleDateString('pt-BR')}</b></div><div class="kv"><span>Prazo mínimo</span><b>${u.meses} meses</b></div><div class="kv"><span>Término</span><b>${fim.toLocaleDateString('pt-BR')}</b></div><div class="kv"><span>Valor por aprendiz/mês</span><b>${brl(DB.cfg.taxaManut)}</b></div><div class="kv"><span>Aprendizes (vagas)</span><b>${tot}</b></div><div class="kv"><span>Mensalidade</span><b>${brl(mens)}</b></div><div class="kv"><span>Total do contrato</span><b>${brl(mens*u.meses)}</b></div></div>
   <div class="card tbl"><h3>Próximas mensalidades</h3><table><thead><tr><th>Competência</th><th>Valor</th><th>Situação</th></tr></thead><tbody>${parc.map(p=>{const pg=DB.pagos[p.k];return `<tr><td style="text-transform:capitalize">${p.d}</td><td>${brl(mens)}</td><td>${pg?`<span class="pill ok">Paga</span> <button class="btn ghost sm" data-a="verRecibo" data-k="${p.k}">Ver recibo</button>`:`<button class="btn sm" data-a="pagarMens" data-k="${p.k}">Pagar (simulação)</button>`}</td></tr>`}).join('')}</tbody></table></div></div>${assinaturaCard(u)}`}
+ if(S.tab==='curriculos')b=empCurriculos(u);
  if(S.tab==='simular')b=`<div class="card"><h3>Simulador de novas contratações</h3><p class="muted">Use o simulador da página inicial com os dados da sua empresa.</p><button class="btn" style="margin-top:.8rem" data-a="simEmp">Abrir com os dados da minha empresa</button></div>`;
  return `<div class="band"><div class="wrap"><div class="panel-head"><div class="who"><div class="eyebrow" style="color:var(--brand)">Painel da empresa</div><h2>${esc(u.nome)}</h2></div></div>
  <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div style="padding-bottom:2.5rem">${b}</div></div></div>`;
@@ -921,7 +1013,7 @@ function dirPanel(u){
  if(S.tab==='config')b=`<div class="grid g2"><div class="card"><h3>Valores</h3><div class="field" style="margin-top:.6rem"><label for="c-assoc">Taxa de associação do aluno (R$, sem impostos)</label><input id="c-assoc" type="number" min="0" step="0.01" value="${DB.cfg.taxaAssoc}"></div><div class="field"><label for="c-man">Taxa mensal de manutenção por aprendiz (R$)</label><input id="c-man" type="number" min="0" step="0.01" value="${DB.cfg.taxaManut}"></div><button class="btn" data-a="salvarcfg">Salvar valores</button></div>
  <div class="card"><h3>Logomarca</h3><p class="muted">Aparece no cabeçalho, nos vídeos e nos comprovantes de presença.</p><div style="width:90px;height:90px;margin:.8rem 0">${logo()}</div><div class="field"><label for="c-logo">Enviar imagem da logomarca (PNG ou JPG)</label><input id="c-logo" type="file" accept="image/*"></div>${DB.cfg.logo?'<button class="btn ghost sm" data-a="semlogo">Voltar à logo padrão</button>':''}</div>
  <div class="card"><h3>Novo diretor</h3><form id="dirform"><div class="field"><label for="n-nome">Nome</label><input id="n-nome" type="text"></div><div class="field"><label for="n-email">E-mail</label><input id="n-email" type="email"></div><div class="field"><label for="n-senha">Senha</label><input id="n-senha" type="password"></div><button class="btn" type="submit">Criar acesso de diretor</button></form></div></div>`;
- if(S.tab==='config')b+=demoCard();
+ if(S.tab==='config')b+=selCard()+demoCard();
  return `<div class="band"><div class="wrap"><div class="panel-head"><div class="who"><div class="eyebrow" style="color:var(--brand)">Painel da diretoria</div><h2>${esc(u.nome)}</h2></div></div>
  <div class="tabs" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${S.tab===t[0]}" data-a="tab" data-t="${t[0]}">${t[1]}${t[0]==='duvidas'&&pend?` (${pend})`:''}</button>`).join('')}</div><div style="padding-bottom:2.5rem">${b}</div></div></div>`;
 }
@@ -1197,7 +1289,7 @@ document.addEventListener('click',e=>{
  else if(a==='pfp'){const i=DB.presencas.findIndex(p=>p.alunoId===t.dataset.al&&p.aulaId===t.dataset.au);if(i>=0)DB.presencas.splice(i,1);else DB.presencas.push({alunoId:t.dataset.al,aulaId:t.dataset.au,data:today(),por:u.id});save();render()}
  else if(a==='demoload'){demoLoad();render();toast('Dados fictícios carregados')}
  else if(a==='democlear'){demoClear();render();toast('Dados fictícios removidos')}
- else if(a==='demover'){const em={aluno:'aluno@demo',empresa:'empresa@demo',professor:'professor@demo',diretoria:'diretor@demo'}[t.dataset.r];const x=DB.users.find(y=>y.role===t.dataset.r&&y.email===em);if(!x)return toast('Conta de demonstração não encontrada');S.pend=null;S.user=x.id;try{sessionStorage.setItem('aaita-u',x.id)}catch(e){}go('painel',tabIni(x.role))}
+ else if(a==='demover'){const em={aluno:'aluno@demo',empresa:'empresa@demo',professor:'professor@demo',selecionador:'selecionador@demo',diretoria:'diretor@demo'}[t.dataset.r];const x=DB.users.find(y=>y.role===t.dataset.r&&y.email===em);if(!x)return toast('Conta de demonstração não encontrada');S.pend=null;S.user=x.id;try{sessionStorage.setItem('aaita-u',x.id)}catch(e){}go('painel',tabIni(x.role))}
  else if(a==='demotoggle'){DB.cfg.demoMode=DB.cfg.demoMode===false;save();render();toast(DB.cfg.demoMode?'Modo apresentação ligado':'Modo apresentação desligado')}
  else if(a==='concluirCurso'){if(boletim(u).status!=='apto'){toast('O curso só pode ser concluído quando o aluno está apto');return}encerrarCurso(u,'concluido');S.tab='matricula';render();toast('Curso concluído. Nova matrícula liberada')}
  else if(a==='novaMatricula'){if(u.situacaoCurso!=='encerrado'){toast('Encerre o curso atual antes de uma nova matrícula');return}if(!DB.cursos.some(c=>c.id===t.dataset.id))return;const el=elegivelLei(u);if(!el.ok){toast(el.msg);return}if((u.escolaridade||'')!=='Ensino médio completo'&&!(document.getElementById('m-escola')||{}).checked){toast('Marque a declaração de frequência escolar');return}u.operacao=t.dataset.id;u.matricula='MAT-'+new Date().getFullYear()+'-'+hcod(u.id+t.dataset.id+Date.now()).slice(-5);u.matriculaEm=today();u.situacaoCurso='vigente';save();S.tab='jornada';render();toast('Nova matrícula realizada')}
@@ -1207,6 +1299,16 @@ document.addEventListener('click',e=>{
  else if(a==='imprimirRecibo'){try{window.print()}catch(err){toast('A impressão não está disponível aqui. Ela funciona no site publicado.')}}
  else if(a==='salvarWpp'){const x=DB.users.find(y=>y.id===t.dataset.id),n=(document.getElementById('rec-tel')||{}).value||'';if(n.replace(/\D/g,'').length<10){toast('Informe o número com DDD');return}x.whatsapp=n.trim();save();render();toast('Número salvo')}
  else if(a==='wpplog'){const p=DB.pagos[S.rec];if(p){p.wpp={em:new Date().toISOString()};save();setTimeout(render,200)}}
+ else if(a==='salvarCV'){const g=id=>(document.getElementById(id)||{}).value||'';u.cv={obj:g('cv-obj').trim(),res:g('cv-res').trim(),hab:g('cv-hab').trim(),exp:g('cv-exp').trim(),cid:g('cv-cid').trim(),disp:g('cv-disp'),ok:!!(document.getElementById('cv-ok')||{}).checked};save();render();toast(u.cv.ok?'Currículo salvo e no banco de currículos':'Currículo salvo. Marque a autorização para entrar no banco')}
+ else if(a==='sfa'){S.sfa=t.dataset.v;render()}
+ else if(a==='sfc'){S.sfc=t.dataset.id||'';render()}
+ else if(a==='enviarCV'){const e=ensureEnvio(t.dataset.al,t.dataset.emp,u.id);e.canais.push({c:'plataforma',em:new Date().toISOString()});save();render();toast('Currículo disponível no painel da empresa')}
+ else if(a==='logcanal'){const e=ensureEnvio(t.dataset.al,t.dataset.emp,u.id);e.canais.push({c:t.dataset.c,em:new Date().toISOString()});save();setTimeout(render,250);return}
+ else if(a==='gostou'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){const v=t.dataset.v==='1';e.gostou=e.gostou===v?null:v;save();render()}}
+ else if(a==='aval'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){e.aval=e.aval===t.dataset.v?'':t.dataset.v;save();render()}}
+ else if(a==='notaEnvio'){const e=DB.envios.find(x=>x.id===t.dataset.id&&x.empId===u.id);if(e){e.nota=(document.getElementById('nt-'+e.id)||{}).value.trim();save();render();toast('Observação salva')}}
+ else if(a==='addsel'){const n=(document.getElementById('sel-nome')||{}).value.trim(),m=(document.getElementById('sel-email')||{}).value.trim();if(!n||!m){toast('Informe nome e e-mail');return}if(DB.users.some(x=>x.email.toLowerCase()===m.toLowerCase())){toast('E-mail já cadastrado');return}DB.users.push({id:uid(),role:'selecionador',nome:n,email:m,senha:'123'});save();render();toast('Selecionador adicionado')}
+ else if(a==='delsel'){DB.users=DB.users.filter(x=>x.id!==t.dataset.id);save();render()}
  else if(a==='fcurso'){S.fc=t.dataset.id||'';render()}
  else if(a==='cursel'){S.cs=t.dataset.id||'';render();window.scrollTo(0,0)}
  else if(a==='inscrever'){S.authOp=t.dataset.id;S.authRole='aluno';S.authMode='cadastro';go('entrar')}
@@ -1290,6 +1392,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{if(e.target.id==='play'||e.target.closest('#play'))togglePlay()});
 document.addEventListener('change',e=>{const d=e.target.dataset||{};
+ if(d.selemp){S.selEmp=S.selEmp||{};S.selEmp[d.selemp]=e.target.value;return render()}
  if(d.hf){S.hf[d.hf]=e.target.value;return render()}
  if(d.pm){DB.cursos.flatMap(c=>c.materias).find(x=>x.id===d.pm).prof=e.target.value;save();return render()}
  if(d.sm){const m=DB.cursos.flatMap(c=>c.materias).find(x=>x.id===d.sm);m.sessoes[+d.si][d.sk]=e.target.value;save();return render()}
