@@ -145,6 +145,12 @@ th{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut
 .mat{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
 .mat .grow{flex:1;min-width:200px}
 .aulas{display:grid;gap:.5rem;margin-top:.8rem}
+.sala{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1.2rem;align-items:start}@media(max-width:960px){.sala{grid-template-columns:1fr}}
+.pbar{height:8px;background:var(--line);border-radius:8px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--brand);border-radius:8px}
+.aula.atual{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset}
+.vzone{border:2px dashed var(--line);border-radius:14px;padding:1rem;text-align:center}.vzone.over{border-color:var(--brand);background:var(--soft)}
+.vframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.vrow{padding:.7rem 0;border-top:1px solid var(--line)}
 .aula{display:flex;gap:.7rem;align-items:center;padding:.55rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;width:100%;text-align:left}
 .aula:hover{border-color:var(--brand)}
 .aula .dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-size:.8rem;font-weight:800}
@@ -217,7 +223,7 @@ function seedCursos(){
 }
 const cursos=()=>DB.cursos;
 const AULA_TITULOS=['Conceitos essenciais','Na prática, passo a passo','Casos do dia a dia'];
-function withAulas(m){return {...m,aulas:Array.from({length:Math.max(1,m.nAulas||3)},(_,i)=>({id:m.id+'a'+(i+1),titulo:AULA_TITULOS[i]||('Aula '+(i+1)),min:6+(i%3)*2}))}}
+function withAulas(m){return {...m,aulas:Array.from({length:Math.max(1,m.nAulas||3)},(_,i)=>{const id=m.id+'a'+(i+1),x=(DB.aulaInfo||{})[id]||{};return {id,titulo:String(x.titulo||AULA_TITULOS[i]||('Aula '+(i+1))).replace(/[<>&"']/g,''),min:Math.max(1,+x.min||6+(i%3)*2)}})}}
 function materiasAll(){const o=[];DB.cursos.forEach(c=>c.materias.forEach(m=>o.push(withAulas({...m,ops:[c.id]}))));return o}
 const gradeDe=op=>materiasAll().filter(m=>m.ops[0]==='*'||m.ops.includes(op));
 const aulasDe=op=>gradeDe(op).flatMap(m=>m.aulas);
@@ -225,7 +231,7 @@ const EIXOS={'Psicologia e Ética Profissional':'Comunicação e desenvolvimento
 const ORDEM_ADM=Object.keys(EIXOS);
 function migrate(d){d.profs=d.profs||[];d.envios=d.envios||[];if(!d.selDemo){d.selDemo=1;if(!d.users.some(x=>x.email==='selecionador@demo'))d.users.push({id:'sel-demo',role:'selecionador',nome:'Selecionador Demonstração',email:'selecionador@demo',senha:'123'})}d.users.forEach(u=>{if(u.role==='aluno'){u.hist=u.hist||[];u.situacaoCurso=u.situacaoCurso||'vigente'}if(u.role==='aluno'&&!u.matricula){u.matricula='MAT-'+(u.criadoEm||'2026').slice(0,4)+'-'+hcod(u.id).slice(-5);u.matriculaEm=u.matriculaEm||'—'}});if(d.cfg&&d.cfg.demoMode===undefined)d.cfg.demoMode=true;
  if(!d.profDemo){d.profDemo=1;if(!d.users.some(x=>x.email==='professor@demo')){const pid='p-demo';d.profs.push({id:pid,nome:'Professor Demonstração',email:'professor@demo',formacao:'Docente da associação'});const c=d.cursos[0];if(c)c.materias.slice(0,3).forEach(m=>{if(!m.prof)m.prof=pid})}}
- d.profs.forEach(p=>{if(!d.users.some(x=>x.id===p.id))d.users.push({id:p.id,role:'professor',nome:p.nome,email:p.email||'',senha:p.senha||'123'})});d.videos=d.videos||{};d.obs=d.obs||{};d.cursos.forEach(c=>{c.materias.forEach(m=>{if(c.id==='administracao'&&!m.eixo&&EIXOS[m.nome])m.eixo=EIXOS[m.nome];if(m.nome==='Introdução a Administração')m.nome='Introdução à Administração';m.sessoes=m.sessoes||[];m.prof=m.prof||''});
+ d.profs.forEach(p=>{if(!d.users.some(x=>x.id===p.id))d.users.push({id:p.id,role:'professor',nome:p.nome,email:p.email||'',senha:p.senha||'123'})});d.videos=d.videos||{};d.aulaInfo=d.aulaInfo||{};d.prog=d.prog||{};d.anot=d.anot||{};d.obs=d.obs||{};d.cursos.forEach(c=>{c.materias.forEach(m=>{if(c.id==='administracao'&&!m.eixo&&EIXOS[m.nome])m.eixo=EIXOS[m.nome];if(m.nome==='Introdução a Administração')m.nome='Introdução à Administração';m.sessoes=m.sessoes||[];m.prof=m.prof||''});
  if(c.id==='administracao'&&c.materias.every(m=>m.eixo)&&!c.ordenado){const o=ORDEM_ADM.map(n=>n==='Introdução a Administração'?'Introdução à Administração':n);c.materias.sort((a,b)=>o.indexOf(a.nome)-o.indexOf(b.nome));c.ordenado=true}});return d}
 const opNome=id=>((DB.cursos||[]).find(o=>o.id===id)||{}).nome||id;
 
@@ -597,12 +603,13 @@ function validarPage(){
 /* ================= PROFESSOR ================= */
 function profMats(u){const o=[];DB.cursos.forEach(c=>c.materias.forEach(m=>{if(m.prof===u.id)o.push({c,m:withAulas({...m,ops:[c.id]})})}));return o}
 function profPanel(u){
- const tabs=[['turmas','Minhas matérias'],['freq','Lançar frequência'],['alunos','Alunos'],['duvidas','Dúvidas']];
+ const tabs=[['turmas','Minhas matérias'],['videos','Vídeos das aulas'],['freq','Lançar frequência'],['alunos','Alunos'],['duvidas','Dúvidas']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='turmas';
  const ms=profMats(u),cids=[...new Set(ms.map(x=>x.c.id))],al=DB.users.filter(x=>x.role==='aluno'&&cids.includes(x.operacao));
  const aulaIds=new Set(ms.flatMap(x=>x.m.aulas.map(a=>a.id))),ds=DB.duvidas.filter(d=>aulaIds.has(d.aulaId)),pend=ds.filter(d=>!d.resp).length;
  const horas=ms.reduce((s,x)=>s+(+x.m.horas||0),0);
  let b='';
+ if(S.tab==='videos')b=videosTab(u.id);
  if(S.tab==='turmas')b=`<div class="grid g4"><div class="card tile"><span>Matérias</span><b>${ms.length}</b></div><div class="card tile"><span>Carga horária</span><b>${horas} h</b></div><div class="card tile"><span>Alunos nos cursos</span><b>${al.length}</b></div><div class="card tile"><span>Dúvidas abertas</span><b>${pend}</b></div></div>
  <div class="card tbl" style="margin-top:1rem"><h3>Grade e horários</h3>${ms.length?`<table><thead><tr><th>Matéria</th><th>Curso</th><th>Horas</th><th>Dias e horários</th><th>Aulas</th><th>Vídeos</th></tr></thead><tbody>${ms.map(x=>`<tr><td><b>${esc(x.m.nome)}</b></td><td>${esc(x.c.nome)}</td><td>${x.m.horas||'-'}</td><td>${esc(sessTxt(x.m))||'<span class="muted">A definir</span>'}</td><td>${x.m.aulas.length}</td><td>${x.m.aulas.filter(a=>vidUrl('aula:'+a.id)).length} de ${x.m.aulas.length}</td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="margin-top:.6rem">A diretoria ainda não vinculou matérias a você. Elas aparecem aqui quando forem atribuídas.</p>'}</div>`;
 
@@ -919,32 +926,68 @@ function aEstudo(u){
  if(S.aula)return aPlayer(u);
  const c=DB.cursos.find(x=>x.id===u.operacao)||{};
  const done=new Set(pres(u.id).map(p=>p.aulaId));
- const info=c.id?`<details class="card" style="margin-bottom:1rem"><summary style="cursor:pointer;font-weight:700">Sobre o curso: ${esc(c.nome)}${c.horas?' · '+c.horas+' horas':''}${c.arco?' · '+esc(c.arco):''}</summary><div style="margin-top:.8rem;display:grid;gap:.8rem">${[['Objetivo',c.desc],['O que você vai aprender',c.especificos],['Parte prática na empresa',c.praticas],['Organização do curso',c.organizacao],['Avaliação e certificado',c.certificacao],['Perfil do aluno',c.perfil]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}</b><p class="muted">${esc(x[1])}</p></div>`).join('')}${vidUrl('curso:'+c.id)?`<div><b>Vídeo de introdução do curso</b><br><video controls preload="none" src="${vidUrl('curso:'+c.id)}" style="width:100%;max-width:560px;border-radius:10px;margin-top:.4rem;background:#000"></video></div>`:''}</div></details>`:'';
+ const info=c.id?`<details class="card" style="margin-bottom:1rem"><summary style="cursor:pointer;font-weight:700">Sobre o curso: ${esc(c.nome)}${c.horas?' · '+c.horas+' horas':''}${c.arco?' · '+esc(c.arco):''}</summary><div style="margin-top:.8rem;display:grid;gap:.8rem">${[['Objetivo',c.desc],['O que você vai aprender',c.especificos],['Parte prática na empresa',c.praticas],['Organização do curso',c.organizacao],['Avaliação e certificado',c.certificacao],['Perfil do aluno',c.perfil]].filter(x=>x[1]).map(x=>`<div><b>${x[0]}</b><p class="muted">${esc(x[1])}</p></div>`).join('')}${hasVid('curso:'+c.id)?`<div style="max-width:560px"><b>Vídeo de introdução do curso</b><div style="margin-top:.4rem">${vidTag('curso:'+c.id)}</div></div>`:''}</div></details>`:'';
  const grade=gradeDe(u.operacao),keys=[...new Set(grade.map(m=>m.eixo||m.tipo||'Matérias'))];
  const card=m=>{const n=m.aulas.filter(a=>done.has(a.id)).length,pn=profNome(m.prof),st=sessTxt(m);
   return `<div class="card"><div class="mat"><div class="ico" style="margin:0">${ic(c.icon||'book')}</div><div class="grow"><h3 style="margin:0">${esc(m.nome)}</h3><span class="muted">${n} de ${m.aulas.length} aulas assistidas</span></div>${n===m.aulas.length?'<span class="pill ok">Concluída</span>':''}</div>
-  <p style="margin-top:.6rem"><span class="pill">${esc(m.tipo||'Matéria')}</span> ${m.horas?`<span class="pill">${m.horas} horas</span>`:''}</p>
-  ${vidUrl('mat:'+m.id)?`<details style="margin-top:.6rem"><summary style="cursor:pointer;font-weight:700">Vídeo de introdução da matéria</summary><video controls preload="none" src="${vidUrl('mat:'+m.id)}" style="width:100%;border-radius:10px;margin-top:.5rem;background:#000"></video></details>`:''}<div class="kv" style="margin-top:.4rem"><span>Dia e horário</span><b style="font-weight:400">${st?esc(st):'<span class="muted">A definir</span>'}</b></div><div class="kv"><span>Professor(a)</span><b style="font-weight:400">${pn?esc(pn):'<span class="muted">A definir</span>'}</b></div>
+  <div class="pbar" style="margin-top:.6rem" role="progressbar" aria-valuenow="${Math.round(n/m.aulas.length*100)}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da matéria"><i style="width:${Math.round(n/m.aulas.length*100)}%"></i></div><p style="margin-top:.6rem"><span class="pill">${esc(m.tipo||'Matéria')}</span> ${m.horas?`<span class="pill">${m.horas} horas</span>`:''}</p>
+  ${hasVid('mat:'+m.id)?`<details style="margin-top:.6rem"><summary style="cursor:pointer;font-weight:700">Vídeo de introdução da matéria</summary><div style="margin-top:.5rem">${vidTag('mat:'+m.id)}</div></details>`:''}<div class="kv" style="margin-top:.4rem"><span>Dia e horário</span><b style="font-weight:400">${st?esc(st):'<span class="muted">A definir</span>'}</b></div><div class="kv"><span>Professor(a)</span><b style="font-weight:400">${pn?esc(pn):'<span class="muted">A definir</span>'}</b></div>
   ${m.desc?`<p class="muted" style="margin-top:.6rem;font-size:.92rem"><b style="color:var(--fg)">Conteúdo:</b> ${esc(m.desc)}</p>`:''}
-  <div class="aulas">${m.aulas.map((a,i)=>`<button class="aula ${done.has(a.id)?'done':''}" data-a="aula" data-id="${a.id}"><span class="dot">${done.has(a.id)?'✓':i+1}</span><span style="flex:1">${a.titulo}</span><span class="muted">${a.min} min</span></button>`).join('')}</div></div>`};
- return info+(c.id?quadroSemanal(c):'')+keys.map(k=>{const ms=grade.filter(m=>(m.eixo||m.tipo||'Matérias')===k);const h=ms.reduce((s,m)=>s+(m.horas||0),0);return `<h3 style="margin:1.4rem 0 .7rem">${esc(k)}${h?` <span class="muted" style="font-weight:400;font-size:.9rem">· ${h} horas</span>`:''}</h3><div class="grid g2">${ms.map(card).join('')}</div>`}).join('');
+  <div class="aulas">${m.aulas.map((a,i)=>`<button class="aula ${done.has(a.id)?'done':''}" data-a="aula" data-id="${a.id}"><span class="dot">${done.has(a.id)?'✓':i+1}</span><span style="flex:1">${a.titulo}${hasVid('aula:'+a.id)?' <span class="pill">vídeo</span>':''}</span><span class="muted">${a.min} min</span></button>`).join('')}</div></div>`};
+ return painelSala(u,done)+info+(c.id?quadroSemanal(c):'')+keys.map(k=>{const ms=grade.filter(m=>(m.eixo||m.tipo||'Matérias')===k);const h=ms.reduce((s,m)=>s+(m.horas||0),0);return `<h3 style="margin:1.4rem 0 .7rem">${esc(k)}${h?` <span class="muted" style="font-weight:400;font-size:.9rem">· ${h} horas</span>`:''}</h3><div class="grid g2">${ms.map(card).join('')}</div>`}).join('');
 }
 function findAula(id){for(const m of materiasAll()){const a=m.aulas.find(x=>x.id===id);if(a)return{a,m}}}
 let PT=null,PP=0;
 function stopPlayer(){if(PT){clearInterval(PT);PT=null}}
+function flatAulas(u){return gradeDe(u.operacao).flatMap(m=>m.aulas.map(a=>({a,m})))}
+function painelSala(u,done){
+ const fl=flatAulas(u),tot=fl.length,nd=fl.filter(x=>done.has(x.a.id)).length,pct=tot?Math.round(nd/tot*100):0;
+ const ult=Object.keys(DB.prog||{}).filter(k=>k.startsWith(u.id+'|')).map(k=>({id:k.split('|')[1],...DB.prog[k]})).filter(x=>!done.has(x.id)&&x.t>5&&fl.some(f=>f.a.id===x.id)).sort((x,y)=>(y.em||0)-(x.em||0))[0];
+ const prox=fl.find(x=>!done.has(x.a.id));
+ const mm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+ return `<div class="card" style="margin-bottom:1rem"><div class="row sp" style="align-items:center;flex-wrap:wrap;gap:.6rem"><div style="flex:1;min-width:220px"><h3 style="margin:0">Minha sala de aula</h3><span class="muted">${nd} de ${tot} aulas assistidas · ${pct}% do curso</span></div>${ult?`<button class="btn" data-a="aula" data-id="${ult.id}">Continuar de onde parei (${mm(ult.t)})</button>`:prox?`<button class="btn" data-a="aula" data-id="${prox.a.id}">${nd?'Ir para a próxima aula':'Começar a primeira aula'}</button>`:'<span class="pill ok">Curso concluído</span>'}</div><div class="pbar" style="margin-top:.7rem" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso no curso"><i style="width:${pct}%"></i></div>${ult||prox?`<p class="muted" style="margin-top:.6rem;font-size:.92rem">${ult?'Última aula iniciada: ':'Próxima aula: '}<b style="color:var(--fg)">${esc(((fl.find(f=>f.a.id===(ult?ult.id:prox.a.id))||{}).a||{}).titulo||'')}</b> · ${esc(((fl.find(f=>f.a.id===(ult?ult.id:prox.a.id))||{}).m||{}).nome||'')}</p>`:''}</div>`}
 function aPlayer(u){
- const {a,m}=findAula(S.aula);const done=pres(u.id).some(p=>p.aulaId===a.id);PP=done?100:0;
- const mine=DB.duvidas.filter(d=>d.alunoId===u.id&&d.aulaId===a.id),vu=vidUrl('aula:'+a.id);
- return `<button class="btn ghost sm" data-a="voltar" style="margin-bottom:1rem">← Voltar às matérias</button>
- <div class="grid pgrid">
- <div>${vu?`<div class="player" id="player"><video id="vid" controls playsinline preload="metadata" src="${vu}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000"></video></div>`:`<div class="player" id="player"><svg class="scene" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="40" y="48" width="170" height="90" rx="6" fill="rgba(255,255,255,.12)"/><path d="M58 70h120M58 88h90M58 106h110" stroke="#f5a800" stroke-width="5" stroke-linecap="round"/><circle cx="255" cy="92" r="20" fill="#ffd9a8"/><rect x="233" y="114" width="44" height="60" rx="16" fill="#8fa8ff"/></svg>
+ const f=findAula(S.aula);if(!f){S.aula=null;return ''}
+ const {a,m}=f,doneSet=new Set(pres(u.id).map(p=>p.aulaId)),done=doneSet.has(a.id);PP=done?100:0;
+ const flat=flatAulas(u),ix=flat.findIndex(x=>x.a.id===a.id),prev=flat[ix-1],next=flat[ix+1];
+ const info=(DB.aulaInfo||{})[a.id]||{},v=DB.videos['aula:'+a.id],key=u.id+'|'+a.id,nota=(DB.anot||{})[key]||'';
+ const mine=DB.duvidas.filter(d=>d.alunoId===u.id&&d.aulaId===a.id);
+ const nD=m.aulas.filter(x=>doneSet.has(x.id)).length,pct=Math.round(nD/m.aulas.length*100);
+ const emb=v&&v.src;
+ if(emb&&!done){if(S.embedA!==a.id){S.embedA=a.id;S.embedT=Date.now()}setTimeout(embedTick,0)}
+ const player=v?`<div class="player" id="player">${v.src?vidTag('aula:'+a.id,true):`<video id="vid" controls playsinline preload="metadata" src="/_blob/${v.id}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000"></video>`}</div>`:`<div class="player" id="player"><svg class="scene" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="40" y="48" width="170" height="90" rx="6" fill="rgba(255,255,255,.12)"/><path d="M58 70h120M58 88h90M58 106h110" stroke="#f5a800" stroke-width="5" stroke-linecap="round"/><circle cx="255" cy="92" r="20" fill="#ffd9a8"/><rect x="233" y="114" width="44" height="60" rx="16" fill="#8fa8ff"/></svg>
   <div class="ttl">${m.nome}<br><span style="font-weight:400;font-size:.8em;opacity:.9">${a.titulo}</span></div><div class="wm">${logo()}</div>
-  <div class="ctrl"><button class="play" id="play" aria-label="Reproduzir ou pausar">${done?'↺':'▶'}</button><div class="track"><i id="prog" style="width:${PP}%"></i></div><span id="ptxt" style="font-size:.85rem;min-width:3.2em;text-align:right">${PP}%</span></div></div>
-  `}
-  <p class="note">${vu?'A presença é registrada ao assistir 90% do vídeo.':'Vídeo de demonstração (reprodução acelerada). A presença é registrada ao assistir 90% da aula.'}</p>
-  <div id="pstat" style="margin-top:.6rem">${done?'<span class="pill ok">Presença registrada</span>':'<span class="pill">Aguardando exibição</span>'}</div></div>
- <div class="card"><h3>Tirar dúvida sobre esta aula</h3><div class="field" style="margin-top:.6rem"><label for="dv">Sua pergunta</label><textarea id="dv"></textarea></div><button class="btn sm" data-a="duvida" data-id="${a.id}">Enviar pergunta</button>
- ${mine.map(d=>`<div style="margin-top:.9rem;padding-top:.7rem;border-top:1px solid var(--line)"><b>Você:</b> ${esc(d.texto)}<br>${d.resp?`<span class="pill ok">Respondida</span> ${esc(d.resp)}`:'<span class="pill warn">Aguardando resposta</span>'}</div>`).join('')}</div></div>`;
+  <div class="ctrl"><button class="play" id="play" aria-label="Reproduzir ou pausar">${done?'↺':'▶'}</button><div class="track"><i id="prog" style="width:${PP}%"></i></div><span id="ptxt" style="font-size:.85rem;min-width:3.2em;text-align:right">${PP}%</span></div></div>`;
+ const nota1=emb?'Vídeo de '+esc(v.nome||'link')+'. A presença é confirmada pelo botão abaixo depois de 90% do tempo da aula.':v?'A presença é registrada ao assistir 90% do vídeo. Se você sair, a aula continua de onde parou.':'Vídeo de demonstração (reprodução acelerada). A presença é registrada ao assistir 90% da aula.';
+ const mat=info.mat&&/^https?:\/\//i.test(info.mat)?info.mat:'';
+ return `<button class="btn ghost sm" data-a="voltar" style="margin-bottom:1rem">← Voltar às matérias</button>
+ <div class="sala"><div>
+  <div class="eyebrow" style="color:var(--brand)">${esc(m.nome)} · aula ${m.aulas.findIndex(x=>x.id===a.id)+1} de ${m.aulas.length}</div><h2 style="margin:.2rem 0 .8rem">${a.titulo}</h2>
+  ${player}
+  <div class="row" style="margin-top:.7rem;align-items:center;flex-wrap:wrap;gap:.5rem">
+   ${prev?`<button class="btn ghost sm" data-a="aula" data-id="${prev.a.id}">← Aula anterior</button>`:''}
+   ${next?`<button class="btn ${done?'':'ghost'} sm" data-a="aula" data-id="${next.a.id}">Próxima aula →</button>`:'<span class="pill ok">Última aula do curso</span>'}
+   ${v&&!emb?`<label class="row" style="gap:.4rem;align-items:center;font-size:.92rem">Velocidade <select id="rate" data-rate="1" aria-label="Velocidade do vídeo" style="width:auto">${[.75,1,1.25,1.5,1.75,2].map(r=>`<option value="${r}" ${(S.rate||1)===r?'selected':''}>${r}x</option>`).join('')}</select></label><label class="row" style="gap:.4rem;align-items:center;font-size:.92rem"><input type="checkbox" data-auto="1" ${S.auto?'checked':''}> Passar sozinho para a próxima</label>`:''}
+  </div>
+  <p class="note">${nota1}</p>
+  <div id="pstat" style="margin-top:.6rem">${done?'<span class="pill ok">Presença registrada</span>':'<span class="pill">Aguardando exibição</span>'}</div>
+  ${emb&&!done?`<div class="row" style="margin-top:.5rem;align-items:center"><button class="btn sm" id="confp" data-a="confpres" disabled>Confirmar presença</button><span id="confpt" class="muted"></span></div>`:''}
+  ${(info.desc||mat)?`<div class="card" style="margin-top:1rem"><h3>Sobre esta aula</h3>${info.desc?`<p style="white-space:pre-wrap;margin-top:.5rem">${esc(info.desc)}</p>`:''}${mat?`<p style="margin-top:.6rem"><a class="btn ghost sm" href="${esc(mat)}" target="_blank" rel="noopener noreferrer">Abrir material de apoio</a></p>`:''}</div>`:''}
+  <div class="card" style="margin-top:1rem"><h3>Minhas anotações</h3><p class="muted" style="font-size:.9rem">Só você vê. Salvas automaticamente ao sair do campo.</p><div class="field" style="margin-top:.5rem"><label for="an" class="sr-only" style="position:absolute;left:-9999px">Anotações da aula</label><textarea id="an" data-anot="${esc(key)}" rows="5" placeholder="Escreva aqui o que for importante desta aula">${esc(nota)}</textarea></div></div>
+  <div class="card" style="margin-top:1rem"><h3>Tirar dúvida sobre esta aula</h3><div class="field" style="margin-top:.6rem"><label for="dv">Sua pergunta</label><textarea id="dv"></textarea></div><button class="btn sm" data-a="duvida" data-id="${a.id}">Enviar pergunta</button>
+  ${mine.map(d=>`<div style="margin-top:.9rem;padding-top:.7rem;border-top:1px solid var(--line)"><b>Você:</b> ${esc(d.texto)}<br>${d.resp?`<span class="pill ok">Respondida</span> ${esc(d.resp)}`:'<span class="pill warn">Aguardando resposta</span>'}</div>`).join('')}</div>
+ </div>
+ <aside class="card" style="position:sticky;top:.8rem"><h3 style="margin:0">Aulas desta matéria</h3><span class="muted">${nD} de ${m.aulas.length} assistidas</span><div class="pbar" style="margin-top:.5rem"><i style="width:${pct}%"></i></div>
+  <div class="aulas">${m.aulas.map((x,i)=>`<button class="aula ${doneSet.has(x.id)?'done':''} ${x.id===a.id?'atual':''}" data-a="aula" data-id="${x.id}" ${x.id===a.id?'aria-current="true"':''}><span class="dot">${doneSet.has(x.id)?'✓':i+1}</span><span style="flex:1">${x.titulo}${hasVid('aula:'+x.id)?'':' <span class="muted" style="font-size:.8rem">(demonstração)</span>'}</span><span class="muted">${x.min} min</span></button>`).join('')}</div>
+  ${nD===m.aulas.length&&m.quiz&&m.quiz.length?`<button class="btn sm" data-a="irprova" style="margin-top:.8rem;width:100%">Matéria concluída: fazer a prova</button>`:''}
+ </aside></div>`;
+}
+function embedTick(){
+ stopPlayer();const f=findAula(S.aula);if(!f)return;const need=f.a.min*60000*.9;
+ const tick=()=>{const b=document.getElementById('confp');if(!b){stopPlayer();return}const r=need-(Date.now()-S.embedT);
+  if(r<=0){b.disabled=false;document.getElementById('confpt').textContent='';stopPlayer()}
+  else{b.disabled=true;const s=Math.ceil(r/1000);document.getElementById('confpt').textContent='Disponível em '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}};
+ tick();if(document.getElementById('confp'))PT=setInterval(tick,1000);
 }
 function togglePlay(){
  const u=me();const btn=document.getElementById('play');
@@ -1231,7 +1274,15 @@ function boletinsTab(){
 
 /* ================= Vídeos (upload pela diretoria) ================= */
 let ASSETS=null,VDB=null;
-const vidUrl=k=>DB.videos&&DB.videos[k]?'/_blob/'+DB.videos[k].id:'';
+const vidUrl=k=>DB.videos&&DB.videos[k]&&DB.videos[k].id?'/_blob/'+DB.videos[k].id:'';
+const hasVid=k=>!!(DB.videos&&DB.videos[k]&&(DB.videos[k].id||DB.videos[k].src));
+function parseVideoLink(u){u=String(u||'').trim();let m;
+ if(m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i))return{src:'https://www.youtube-nocookie.com/embed/'+m[1],prov:'YouTube'};
+ if(m=u.match(/vimeo\.com\/(?:video\/)?(\d+)/i))return{src:'https://player.vimeo.com/video/'+m[1],prov:'Vimeo'};
+ return null}
+function vidTag(k,abs){const v=DB.videos&&DB.videos[k];if(!v)return '';
+ if(v.src)return abs?`<iframe class="vframe" src="${esc(v.src)}" title="${esc(v.nome||'Vídeo')}" loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`:`<div class="player"><iframe class="vframe" src="${esc(v.src)}" title="${esc(v.nome||'Vídeo')}" loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+ return `<video controls preload="none" playsinline src="/_blob/${v.id}" style="width:100%;border-radius:10px;background:#000"></video>`}
 const mb=n=>(n/1048576).toFixed(1).replace('.',',')+' MB';
 async function syncVideos(push){
  if(!VDB)return;
@@ -1251,44 +1302,79 @@ async function uploadVideo(key,file){
  S.upl=key;render();
  try{const r=await ASSETS.upload(file);const old=DB.videos[key];
   DB.videos[key]={id:r.id,nome:file.name,tam:r.sizeBytes||file.size};save();await syncVideos(true);
-  if(old&&old.id!==r.id){ASSETS.delete(old.id).catch(()=>{})}
+  if(old&&old.id&&old.id!==r.id){ASSETS.delete(old.id).catch(()=>{})}
   toast('Vídeo enviado')}
  catch(err){toast('Não foi possível enviar o vídeo'+(err&&err.code?' ('+err.code+')':''))}
  S.upl=null;render();
 }
 async function removeVideo(key){
  const v=DB.videos[key];if(!v)return;delete DB.videos[key];save();await syncVideos(true);
- if(ASSETS)ASSETS.delete(v.id).catch(()=>{});render();toast('Vídeo removido');
+ if(ASSETS&&v.id)ASSETS.delete(v.id).catch(()=>{});render();toast('Vídeo removido');
 }
-function vslot(key,label,sub){
- const v=DB.videos[key],busy=S.upl===key;
- return `<div style="padding:.8rem 0;border-top:1px solid var(--line)"><div class="row sp"><div style="flex:1;min-width:200px"><b>${esc(label)}</b>${sub?`<br><span class="muted">${esc(sub)}</span>`:''}</div>
- <div>${busy?'<span class="pill warn">Enviando…</span>':v?`<span class="pill ok">Enviado</span>`:'<span class="pill">Sem vídeo</span>'}</div></div>
- ${v?`<div class="muted" style="font-size:.88rem;margin:.3rem 0">${esc(v.nome)} · ${mb(v.tam)}</div><video controls preload="none" src="/_blob/${v.id}" style="width:100%;max-width:420px;border-radius:10px;background:#000"></video>`:''}
- <div class="row" style="margin-top:.5rem;gap:.5rem"><label class="btn ghost sm" for="vu-${esc(key)}" style="cursor:pointer;${ASSETS&&!busy?'':'opacity:.5;pointer-events:none'}">${v?'Trocar vídeo':'Enviar vídeo'}</label><input id="vu-${esc(key)}" type="file" accept="video/*" data-vk="${esc(key)}" style="position:absolute;opacity:0;width:1px;height:1px" ${ASSETS&&!busy?'':'disabled'}>${v?`<button class="btn ghost sm" data-a="delvid" data-k="${esc(key)}" ${busy?'disabled':''}>Remover</button>`:''}</div></div>`;
+function vslot(key,label,aulaId){
+ const v=DB.videos[key],busy=S.upl===key||S.upl==='bulk',ok=ASSETS&&!busy;
+ const info=aulaId?((DB.aulaInfo||{})[aulaId]||{}):null;
+ return `<div class="vrow"><div class="row sp" style="align-items:center;gap:.5rem"><div style="flex:1;min-width:200px"><b>${esc(label)}</b>${v?`<br><span class="muted" style="font-size:.88rem">${v.src?esc(v.nome||'Link')+' (link)':esc(v.nome||'')+' · '+mb(v.tam||0)}</span>`:''}</div>
+ <div>${busy&&S.upl===key?'<span class="pill warn">Enviando…</span>':v?'<span class="pill ok">Vídeo colocado</span>':'<span class="pill">Sem vídeo</span>'}</div></div>
+ <div class="row" style="margin-top:.5rem;gap:.5rem;flex-wrap:wrap"><label class="btn ghost sm" for="vu-${esc(key)}" style="cursor:pointer;${ok?'':'opacity:.5;pointer-events:none'}">${v?'Trocar vídeo':'Enviar vídeo'}</label><input id="vu-${esc(key)}" type="file" accept="video/*" data-vk="${esc(key)}" style="position:absolute;opacity:0;width:1px;height:1px" ${ok?'':'disabled'}>
+ ${v?`<button class="btn ghost sm" data-a="delvid" data-k="${esc(key)}" ${busy?'disabled':''}>Remover</button>`:''}</div>
+ <details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.92rem">Usar link do YouTube ou Vimeo (sem limite de tamanho)</summary><div class="row" style="margin-top:.4rem;gap:.5rem;flex-wrap:wrap"><input id="vl-${esc(key)}" type="url" placeholder="Cole o link do vídeo aqui" aria-label="Link do vídeo" style="flex:1;min-width:200px" value="${v&&v.src?esc(v.link||''):''}"><button class="btn sm" data-a="vlink" data-k="${esc(key)}">Salvar link</button></div><p class="note">No YouTube, deixe o vídeo como "Não listado" para só quem tem o link assistir.</p></details>
+ ${v?`<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.92rem">Ver como o aluno vê</summary><div style="margin-top:.5rem;max-width:480px">${vidTag(key)}</div></details>`:''}
+ ${aulaId?`<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:.92rem">Dados da aula: título, duração, resumo e material de apoio</summary><div class="grid g2" style="margin-top:.5rem"><div class="field"><label>Título da aula</label><input type="text" data-ai="${aulaId}" data-f="titulo" value="${esc(info.titulo||'')}" placeholder="Deixe vazio para usar o título padrão" maxlength="90"></div><div class="field"><label>Duração (minutos)</label><input type="number" min="1" max="600" data-ai="${aulaId}" data-f="min" value="${esc(info.min||'')}"></div></div><div class="field"><label>Resumo / texto da aula (também serve de transcrição para quem não pode ouvir)</label><textarea rows="3" data-ai="${aulaId}" data-f="desc" maxlength="3000">${esc(info.desc||'')}</textarea></div><div class="field"><label>Link do material de apoio (PDF, slides, site)</label><input type="url" data-ai="${aulaId}" data-f="mat" value="${esc(info.mat||'')}" placeholder="https://"></div></details>`:''}</div>`;
 }
-function videosTab(){
+function videosTab(fp){
  const F=S.vf||(S.vf={curso:(DB.cursos[0]||{}).id});
- const c=DB.cursos.find(x=>x.id===F.curso)||DB.cursos[0];
+ const cs=fp?DB.cursos.filter(c=>c.materias.some(m=>m.prof===fp)):DB.cursos;
+ const c=cs.find(x=>x.id===F.curso)||cs[0];
  const total=Object.keys(DB.videos).length;
- const intro=`<div class="card" style="margin-bottom:1rem"><h3>Vídeos dos cursos e das matérias</h3>
- <p class="muted" style="margin-top:.4rem">Envie um vídeo de introdução para cada curso e para cada matéria, e um vídeo para cada aula. Os alunos veem o vídeo na área <b>Minhas aulas</b>. Quando uma aula tem vídeo enviado, a presença do aluno é registrada ao assistir 90% do vídeo. Aulas sem vídeo mostram a demonstração.</p>
- <div class="row" style="margin-top:.6rem"><span class="pill">${total} vídeo(s) enviados</span><span class="pill">MP4 ou WebM até 20 MB cada</span>${ASSETS?'':'<span class="pill warn">Envio indisponível nesta visualização</span>'}</div>
- ${ASSETS?'':'<p class="note">O envio funciona na página publicada, para quem tem permissão de edição. Aqui você pode ver os vídeos já enviados.</p>'}</div>`;
- if(!c)return intro;
- return intro+`<div class="card"><div class="field" style="margin:0"><label for="vc">Curso</label><select id="vc" data-vf="curso">${DB.cursos.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></div>
- ${vslot('curso:'+c.id,'Introdução do curso: '+c.nome,'Apresentação geral para quem vai começar o curso')}</div>
- ${c.materias.map(m=>{const aulas=withAulas(m).aulas;return `<div class="card" style="margin-top:1rem"><h3>${esc(m.nome)}</h3><span class="muted">${m.horas?m.horas+' horas · ':''}${aulas.length} aula(s)</span>
- ${vslot('mat:'+m.id,'Introdução da matéria','Apresenta o que será estudado nesta matéria')}
- ${aulas.map(a=>vslot('aula:'+a.id,'Aula '+a.id.split('a').pop()+': '+a.titulo,'')).join('')}</div>`}).join('')}`;
+ const intro=`<div class="card" style="margin-bottom:1rem"><h3>Vídeos das aulas</h3>
+ <p class="muted" style="margin-top:.4rem">Coloque o vídeo de cada aula de duas formas: <b>enviando o arquivo</b> (MP4 ou WebM até 20 MB) ou <b>colando o link</b> do YouTube ou Vimeo (sem limite de tamanho). Os alunos assistem na área <b>Minhas aulas</b>, com lista de aulas, velocidade, anotações, material de apoio e retomada de onde pararam.</p>
+ <div class="row" style="margin-top:.6rem"><span class="pill">${total} vídeo(s) colocados</span>${ASSETS?'':'<span class="pill warn">Envio de arquivo indisponível nesta visualização (links funcionam)</span>'}</div></div>`;
+ if(!c)return intro+'<div class="card"><p class="muted">Nenhuma matéria atribuída a você ainda.</p></div>';
+ const ms=c.materias.filter(m=>!fp||m.prof===fp).map(m=>({m,aulas:withAulas(m).aulas}));
+ const nAul=ms.reduce((t,x)=>t+x.aulas.length,0),nVid=ms.reduce((t,x)=>t+x.aulas.filter(a=>hasVid('aula:'+a.id)).length,0),pc=nAul?Math.round(nVid/nAul*100):0;
+ const bulkOk=ASSETS&&S.upl!=='bulk';
+ return intro+`<div class="card"><div class="field" style="margin:0"><label for="vc">Curso</label><select id="vc" data-vf="curso">${cs.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></div>
+ <div class="row sp" style="margin-top:.8rem"><b>${nVid} de ${nAul} aulas com vídeo</b><span class="muted">${pc}%</span></div><div class="pbar" style="margin-top:.3rem"><i style="width:${pc}%"></i></div>
+ <div class="vzone" data-drop="${c.id}" style="margin-top:.9rem"><b>${S.upl==='bulk'?'Enviando vídeos…':'Enviar vários vídeos de uma vez'}</b><p class="muted" style="margin:.3rem 0 .6rem;font-size:.92rem">Arraste os arquivos para cá ou escolha vários. Eles entram nas aulas que ainda estão sem vídeo, na ordem do nome do arquivo (01, 02, 03…).</p><label class="btn sm" for="vbulk" style="cursor:pointer;${bulkOk?'':'opacity:.5;pointer-events:none'}">Escolher vídeos</label><input id="vbulk" type="file" accept="video/*" multiple data-vbulk="${c.id}" style="position:absolute;opacity:0;width:1px;height:1px" ${bulkOk?'':'disabled'}></div>
+ ${fp?'':vslot('curso:'+c.id,'Introdução do curso: '+c.nome)}</div>
+ ${ms.map(({m,aulas})=>{const n=aulas.filter(a=>hasVid('aula:'+a.id)).length;return `<details class="card" style="margin-top:1rem" ${S.vopen===m.id?'open':''} data-vo="${m.id}"><summary style="cursor:pointer"><b>${esc(m.nome)}</b> <span class="pill ${n===aulas.length?'ok':''}">${n}/${aulas.length} aulas com vídeo</span></summary>
+ ${vslot('mat:'+m.id,'Introdução da matéria')}
+ ${aulas.map((a,i)=>vslot('aula:'+a.id,'Aula '+(i+1)+': '+a.titulo,a.id)).join('')}</details>`}).join('')}`;
+}
+async function bulkUpload(cid,files){
+ if(!ASSETS)return toast('O envio de arquivo só funciona na versão publicada, para quem pode editar a página. Use o link do YouTube ou Vimeo.');
+ const c=DB.cursos.find(x=>x.id===cid);if(!c)return;
+ const slots=c.materias.flatMap(m=>withAulas(m).aulas.map(a=>'aula:'+a.id)).filter(k=>!DB.videos[k]);
+ const fs=[...files].filter(f=>/^video\//.test(f.type)).sort((x,y)=>x.name.localeCompare(y.name,'pt',{numeric:true}));
+ if(!fs.length)return toast('Escolha arquivos de vídeo (MP4 ou WebM)');
+ if(!slots.length)return toast('Todas as aulas deste curso já têm vídeo');
+ S.upl='bulk';render();let ok=0,big=0,fail=0;
+ for(let i=0;i<fs.length&&i<slots.length;i++){const f=fs[i];if(f.size>20*1048576){big++;continue}
+  try{const r=await ASSETS.upload(f);DB.videos[slots[i]]={id:r.id,nome:f.name,tam:r.sizeBytes||f.size};ok++;save()}catch(e){fail++}}
+ await syncVideos(true);S.upl=null;render();
+ toast(ok+' vídeo(s) colocados nas aulas'+(big?'; '+big+' acima de 20 MB (use link)':'')+(fail?'; '+fail+' falharam':'')+(fs.length>slots.length?'; sobraram arquivos sem aula livre':''));
+}
+async function saveVideoLink(key){
+ const el=document.getElementById('vl-'+key),r=parseVideoLink(el&&el.value);
+ if(!r)return toast('Link não reconhecido. Use um link do YouTube ou do Vimeo');
+ const old=DB.videos[key];DB.videos[key]={src:r.src,link:el.value.trim(),nome:'Vídeo do '+r.prov};save();await syncVideos(true);
+ if(old&&old.id&&ASSETS)ASSETS.delete(old.id).catch(()=>{});render();toast('Link do vídeo salvo');
 }
 function markPresence(aulaId){
  const u=me();if(!u||pres(u.id).some(x=>x.aulaId===aulaId))return;
  DB.presencas.push({alunoId:u.id,aulaId,data:today()});save();
- const s=document.getElementById('pstat');if(s)s.innerHTML='<span class="pill ok">Presença registrada</span>';toast('Presença registrada nesta aula');
+ const s=document.getElementById('pstat');if(s)s.innerHTML='<span class="pill ok">Presença registrada</span>';document.querySelectorAll('.aula[data-id="'+aulaId+'"]').forEach(b=>{b.classList.add('done');const d=b.querySelector('.dot');if(d)d.textContent='✓'});toast('Presença registrada nesta aula');
 }
-document.addEventListener('timeupdate',e=>{const v=e.target;if(v.id==='vid'&&v.duration>0&&v.currentTime/v.duration>=.9&&S.aula)markPresence(S.aula)},true);
-document.addEventListener('ended',e=>{if(e.target.id==='vid'&&S.aula)markPresence(S.aula)},true);
+let LASTSAVE=0;
+function saveProg(v){const u=me();if(!u||!S.aula||!v.duration)return;DB.prog[u.id+'|'+S.aula]={t:Math.floor(v.currentTime),d:Math.floor(v.duration),em:Date.now()};save()}
+document.addEventListener('loadedmetadata',e=>{const v=e.target;if(v.id!=='vid')return;const u=me();v.playbackRate=S.rate||1;const p=u&&(DB.prog||{})[u.id+'|'+S.aula];if(p&&p.t>5&&p.t<v.duration-5)v.currentTime=p.t},true);
+document.addEventListener('pause',e=>{if(e.target.id==='vid')saveProg(e.target)},true);
+document.addEventListener('timeupdate',e=>{const v=e.target;if(v.id!=='vid')return;if(v.currentTime-LASTSAVE>=10||v.currentTime<LASTSAVE){LASTSAVE=v.currentTime;saveProg(v)}if(v.duration>0&&v.currentTime/v.duration>=.9&&S.aula)markPresence(S.aula)},true);
+document.addEventListener('dragover',e=>{const z=e.target.closest&&e.target.closest('[data-drop]');if(z){e.preventDefault();z.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('[data-drop]');if(z)z.classList.remove('over')});
+document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('[data-drop]');if(z){e.preventDefault();z.classList.remove('over');bulkUpload(z.dataset.drop,e.dataTransfer.files)}});
+document.addEventListener('ended',e=>{if(e.target.id==='vid'&&S.aula){markPresence(S.aula);if(S.auto){const u=me(),fl=flatAulas(u),i=fl.findIndex(x=>x.a.id===S.aula);if(fl[i+1]){S.aula=fl[i+1].a.id;render();scrollTo(0,0)}}}},true);
 
 /* ================= Cursos (diretoria) ================= */
 const blankCf=()=>({editId:null,nome:'',arco:'',desc:'',organizacao:'',certificacao:'',mats:[{nome:'',horas:'',tipo:'Básica',desc:'',nAulas:3}]});
@@ -1385,8 +1471,8 @@ document.addEventListener('click',e=>{
  else if(a==='tab'){S.tab=t.dataset.t;S.aula=null;S.prova=null;S.err='';stopPlayer();render()}
  else if(a==='fs'){const cur=parseFloat(getComputedStyle(document.documentElement).fontSize);const n=Math.min(22,Math.max(13,cur+2*t.dataset.d));document.documentElement.style.setProperty('--fs',n+'px')}
  else if(a==='contrast'){const r=document.documentElement;r.dataset.contrast=r.dataset.contrast==='1'?'':'1'}
- else if(a==='aula'){S.aula=t.dataset.id;render()}
- else if(a==='voltar'){S.aula=null;S.prova=null;stopPlayer();render()}
+ else if(a==='aula'){const vv=document.getElementById('vid');if(vv)saveProg(vv);S.aula=t.dataset.id;render();scrollTo(0,0)}
+ else if(a==='voltar'){const vv=document.getElementById('vid');if(vv)saveProg(vv);S.aula=null;S.prova=null;stopPlayer();render()}
  else if(a==='duvida'){const v=document.getElementById('dv').value.trim();if(!v)return toast('Escreva sua pergunta primeiro');DB.duvidas.push({id:uid(),alunoId:u.id,aulaId:t.dataset.id,texto:v,resp:'',data:today()});save();stopPlayer();render();toast('Pergunta enviada à diretoria')}
  else if(a==='prova'){S.prova=t.dataset.id;render()}
  else if(a==='contratar'){const c=DB.cands.find(x=>x.alunoId===t.dataset.al&&x.vagaId===t.dataset.v),v=DB.vagas.find(x=>x.id===t.dataset.v);if(c&&v){if(c.status==='contratado')delete c.status;else{const n=DB.cands.filter(x=>x.vagaId===v.id&&x.status==='contratado').length;if(n>=v.qtd){toast('Todas as '+v.qtd+' vaga(s) já estão preenchidas');return}c.status='contratado'}save();render()}}
@@ -1436,6 +1522,9 @@ document.addEventListener('click',e=>{
   S.pf=blankPf();S.err='';save();render();toast('Pergunta salva')}
  else if(a==='verbol'){S.bl=t.dataset.id;render();const el=document.getElementById('boletim');if(el)el.scrollIntoView({behavior:'smooth'})}
  else if(a==='salvarobs'){DB.obs[t.dataset.id]=document.getElementById('bl-obs').value.trim();save();render();toast('Observação salva')}
+ else if(a==='vlink'){saveVideoLink(t.dataset.k)}
+ else if(a==='confpres'){markPresence(S.aula);const b=document.getElementById('confp');if(b){b.disabled=true;b.textContent='Presença registrada'}}
+ else if(a==='irprova'){const f=findAula(S.aula);if(f){S.aula=null;S.tab='provas';render()}}
  else if(a==='delvid'){removeVideo(t.dataset.k)}
  else if(a==='askdel'){S.delc=t.dataset.id;render()}
  else if(a==='delcurso'){DB.cursos=DB.cursos.filter(x=>x.id!==t.dataset.id);S.delc=null;save();render();toast('Curso excluído')}
@@ -1450,6 +1539,7 @@ document.addEventListener('click',e=>{
  if(t.id==='play')togglePlay();
 });
 document.addEventListener('click',e=>{if(e.target.id==='play'||e.target.closest('#play'))togglePlay()});
+document.addEventListener('toggle',e=>{const t=e.target;if(t.dataset&&t.dataset.vo&&t.open)S.vopen=t.dataset.vo},true);
 document.addEventListener('change',e=>{const d=e.target.dataset||{};
  if(d.sfu){S.sfu=e.target.value;return render()}
  if(d.pick){S.pick=S.pick||{};S.pick[d.pick]=e.target.checked;return render()}
@@ -1460,6 +1550,11 @@ document.addEventListener('change',e=>{const d=e.target.dataset||{};
  if(d.pm){DB.cursos.flatMap(c=>c.materias).find(x=>x.id===d.pm).prof=e.target.value;save();return render()}
  if(d.sm){const m=DB.cursos.flatMap(c=>c.materias).find(x=>x.id===d.sm);m.sessoes[+d.si][d.sk]=e.target.value;save();return render()}
  if(d.vf){S.vf[d.vf]=e.target.value;return render()}
+ if(d.vbulk&&e.target.files&&e.target.files.length){bulkUpload(d.vbulk,e.target.files);e.target.value='';return}
+ if(d.ai){const x=DB.aulaInfo[d.ai]=DB.aulaInfo[d.ai]||{};let val=e.target.value.trim();if(d.f==='mat'&&val&&!/^https?:\/\//i.test(val))val='https://'+val;if(d.f==='min')val=val?Math.max(1,Math.min(600,+val||0)):'';x[d.f]=val;save();toast('Dados da aula salvos');return}
+ if(d.anot){DB.anot[d.anot]=e.target.value;save();toast('Anotação salva');return}
+ if(d.rate){const v=document.getElementById('vid');S.rate=+e.target.value;if(v)v.playbackRate=S.rate;return}
+ if(d.auto){S.auto=e.target.checked;return}
  if(d.vk&&e.target.files&&e.target.files[0]){uploadVideo(d.vk,e.target.files[0]);e.target.value='';return}
  if(d.pv){S.pv[d.pv]=e.target.value;if(d.pv==='curso')S.pv.mat='';S.pf=blankPf();S.err='';return render()}
  if(d.pn){const m=curMat();m.notaMin=Math.min(100,Math.max(1,nv(e.target.value)||70));save();return render()}
