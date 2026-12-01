@@ -7,6 +7,7 @@ create extension if not exists pgcrypto;
 create type papel as enum ('aluno','empresa','professor','selecionador','diretoria');
 create type canal_envio as enum ('painel','email','whatsapp');
 create type avaliacao as enum ('em_analise','apto','nao_apto');
+create type regiao_br as enum ('Norte','Nordeste','Centro-Oeste','Sudeste','Sul');
 create type situacao_acesso as enum ('pendente','aprovado','recusado','suspenso');
 
 -- Perfis (1:1 com auth.users no Supabase; id = auth.uid())
@@ -26,7 +27,9 @@ create table alunos (
   perfil_id uuid primary key references perfis(id) on delete cascade,
   nascimento date,
   pcd boolean not null default false,
+  uf char(2),
   cidade text,
+  regiao regiao_br,   -- derivada da UF; usada para separar alunos, currículos e empresas por setor regional
   turno text,
   responsavel_nome text,
   responsavel_telefone text,
@@ -39,6 +42,9 @@ create table empresas (
   razao_social text not null,
   cnpj text,
   whatsapp text,
+  uf char(2),
+  cidade text,
+  regiao regiao_br,
   funcionarios_cota int not null default 0,   -- base de cálculo da cota 5–15% (sem gestão/superior)
   contrato_inicio date,
   contrato_meses int not null default 24 check (contrato_meses >= 24),
@@ -160,6 +166,9 @@ alter table curriculos enable row level security;
 alter table envios_curriculo enable row level security;
 alter table pagamentos enable row level security;
 alter table matriculas enable row level security;
+
+create index on alunos(regiao, uf);
+create index on empresas(regiao, uf);
 
 create policy perfil_proprio on perfis for select using (id = auth.uid() or papel_atual() in ('diretoria','selecionador'));
 create policy aluno_proprio on alunos for all using (perfil_id = auth.uid() or papel_atual() in ('diretoria','selecionador','professor'));
