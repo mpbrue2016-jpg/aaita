@@ -603,13 +603,14 @@ function validarPage(){
 /* ================= PROFESSOR ================= */
 function profMats(u){const o=[];DB.cursos.forEach(c=>c.materias.forEach(m=>{if(m.prof===u.id)o.push({c,m:withAulas({...m,ops:[c.id]})})}));return o}
 function profPanel(u){
- const tabs=[['turmas','Minhas matérias'],['videos','Vídeos das aulas'],['freq','Lançar frequência'],['alunos','Alunos'],['duvidas','Dúvidas']];
+ const tabs=[['turmas','Minhas matérias'],['videos','Vídeos das aulas'],['provas','Provas'],['freq','Lançar frequência'],['alunos','Alunos'],['duvidas','Dúvidas']];
  if(!tabs.some(t=>t[0]===S.tab))S.tab='turmas';
  const ms=profMats(u),cids=[...new Set(ms.map(x=>x.c.id))],al=DB.users.filter(x=>x.role==='aluno'&&cids.includes(x.operacao));
  const aulaIds=new Set(ms.flatMap(x=>x.m.aulas.map(a=>a.id))),ds=DB.duvidas.filter(d=>aulaIds.has(d.aulaId)),pend=ds.filter(d=>!d.resp).length;
  const horas=ms.reduce((s,x)=>s+(+x.m.horas||0),0);
  let b='';
  if(S.tab==='videos')b=videosTab(u.id);
+ if(S.tab==='provas')b=provasTab(u.id);
  if(S.tab==='turmas')b=`<div class="grid g4"><div class="card tile"><span>Matérias</span><b>${ms.length}</b></div><div class="card tile"><span>Carga horária</span><b>${horas} h</b></div><div class="card tile"><span>Alunos nos cursos</span><b>${al.length}</b></div><div class="card tile"><span>Dúvidas abertas</span><b>${pend}</b></div></div>
  <div class="card tbl" style="margin-top:1rem"><h3>Grade e horários</h3>${ms.length?`<table><thead><tr><th>Matéria</th><th>Curso</th><th>Horas</th><th>Dias e horários</th><th>Aulas</th><th>Vídeos</th></tr></thead><tbody>${ms.map(x=>`<tr><td><b>${esc(x.m.nome)}</b></td><td>${esc(x.c.nome)}</td><td>${x.m.horas||'-'}</td><td>${esc(sessTxt(x.m))||'<span class="muted">A definir</span>'}</td><td>${x.m.aulas.length}</td><td>${x.m.aulas.filter(a=>vidUrl('aula:'+a.id)).length} de ${x.m.aulas.length}</td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="margin-top:.6rem">A diretoria ainda não vinculou matérias a você. Elas aparecem aqui quando forem atribuídas.</p>'}</div>`;
 
@@ -1006,7 +1007,7 @@ function aProvas(u){
 }
 function aQuiz(u){
  const m=materiasAll().find(x=>x.id===S.prova);
- return `<button class="btn ghost sm" data-a="voltar" style="margin-bottom:1rem">← Voltar às provas</button><div class="card"><h3>Prova: ${m.nome}</h3>
+ return `<button class="btn ghost sm" data-a="voltar" style="margin-bottom:1rem">← Voltar às provas</button><div class="card"><h3>Prova: ${m.nome}</h3><p class="muted" style="margin-top:.2rem">Elaborada por: ${autoresProva(m).map(esc).join(', ')}</p>
  <form id="quizform">${m.quiz.map((q,i)=>`<fieldset class="quiz-q" style="border:0;padding:.9rem 0;margin:0"><legend style="font-weight:700">${i+1}. ${q.q}</legend>${q.o.map((o,j)=>`<label class="opt"><input type="radio" name="q${i}" value="${j}"><span>${o}</span></label>`).join('')}</fieldset>`).join('')}
  <button class="btn" type="submit" style="margin-top:1rem">Enviar respostas</button></form><div id="quizres"></div></div>`;
 }
@@ -1199,12 +1200,18 @@ function horTab(){
 
 /* ================= Provas (diretoria) ================= */
 const blankPf=()=>({q:'',o:['','',''],c:0,edit:null});
-function curMat(){const V=S.pv,c=DB.cursos.find(x=>x.id===V.curso)||DB.cursos[0];return c.materias.find(x=>x.id===V.mat)||c.materias[0]}
-function provasTab(){
+const fpAtual=()=>{const u=me();return u&&u.role==='professor'?u.id:null};
+function curMat(){const V=S.pv,fp=fpAtual(),cs=fp?DB.cursos.filter(c=>c.materias.some(m=>m.prof===fp)):DB.cursos,c=cs.find(x=>x.id===V.curso)||cs[0],ms=c.materias.filter(m=>!fp||m.prof===fp);return ms.find(x=>x.id===V.mat)||ms[0]}
+const autorDe=q=>q.autor?q.autor.nome+(q.autor.papel==='professor'?' (professor)':' (diretoria)'):'Modelo padrão da associação';
+const dataBR=iso=>iso?new Date(iso).toLocaleDateString('pt-BR'):'';
+function autoresProva(m){const n=[...new Set(m.quiz.map(q=>q.autor?q.autor.nome:'Modelo padrão da associação'))];return n}
+function provasTab(fp){
  const V=S.pv||(S.pv={curso:(DB.cursos[0]||{}).id,mat:''});
- const c=DB.cursos.find(x=>x.id===V.curso)||DB.cursos[0];
- if(!c)return '<div class="card">Cadastre um curso primeiro.</div>';
- const m=c.materias.find(x=>x.id===V.mat)||c.materias[0];
+ const cs=fp?DB.cursos.filter(c=>c.materias.some(m=>m.prof===fp)):DB.cursos;
+ const c=cs.find(x=>x.id===V.curso)||cs[0];
+ if(!c)return fp?'<div class="card">Você ainda não tem matérias atribuídas. A diretoria define as matérias de cada professor.</div>':'<div class="card">Cadastre um curso primeiro.</div>';
+ const mats=c.materias.filter(x=>!fp||x.prof===fp);
+ const m=mats.find(x=>x.id===V.mat)||mats[0];
  if(!m)return '<div class="card">Este curso ainda não tem matérias.</div>';
  const P=S.pf||(S.pf=blankPf());
  const al=DB.users.filter(x=>x.role==='aluno'&&x.operacao===c.id);
@@ -1212,14 +1219,15 @@ function provasTab(){
  const notas=DB.notas.filter(n=>n.matId===m.id);
  const por=al.map(a=>{const ns=notas.filter(n=>n.alunoId===a.id);return{a,t:ns.length,best:ns.length?Math.max(...ns.map(n=>n.nota)):null}});
  const feitos=por.filter(x=>x.t);const media=feitos.length?Math.round(sum(feitos,x=>x.best)/feitos.length):0;const aprov=feitos.filter(x=>x.best>=min).length;
- return `<div class="card"><div class="row" style="gap:.8rem"><div class="field" style="margin:0"><label for="pv-c">Curso</label><select id="pv-c" data-pv="curso">${DB.cursos.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></div>
-  <div class="field" style="margin:0;flex:1;min-width:220px"><label for="pv-m">Matéria</label><select id="pv-m" data-pv="mat">${c.materias.map(x=>`<option value="${x.id}" ${x.id===m.id?'selected':''}>${esc(x.nome)} (${x.quiz.length})</option>`).join('')}</select></div></div></div>
+ return `<div class="card"><div class="row" style="gap:.8rem"><div class="field" style="margin:0"><label for="pv-c">Curso</label><select id="pv-c" data-pv="curso">${cs.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></div>
+  <div class="field" style="margin:0;flex:1;min-width:220px"><label for="pv-m">Matéria</label><select id="pv-m" data-pv="mat">${mats.map(x=>`<option value="${x.id}" ${x.id===m.id?'selected':''}>${esc(x.nome)} (${x.quiz.length})</option>`).join('')}</select></div></div></div>
  <div class="grid pgrid" style="margin-top:1rem"><div>
   <div class="card"><div class="row sp"><h3>Prova: ${esc(m.nome)}</h3><span class="pill ${m.quiz.length&&ativa?'ok':'warn'}">${!m.quiz.length?'Sem perguntas':ativa?'Disponível ao aluno':'Desativada'}</span></div>
   <div class="row" style="gap:1.2rem;margin:.8rem 0"><div class="field" style="margin:0"><label for="pv-min">Nota mínima para aprovação (%)</label><input id="pv-min" type="number" min="1" max="100" value="${min}" data-pn="${m.id}" style="width:110px"></div>
   <label class="row" style="font-weight:700"><input type="checkbox" data-pa="${m.id}" ${ativa?'checked':''}> Prova disponível para os alunos</label></div>
   <p class="muted">O aluno só faz a prova depois de assistir todas as aulas da matéria.</p>
-  ${m.quiz.length?m.quiz.map((q,i)=>`<div style="padding:.8rem 0;border-top:1px solid var(--line)"><b>${i+1}. ${esc(q.q)}</b><div style="margin:.4rem 0">${q.o.map((o,j)=>`<div>${j===q.c?'<span class="pill ok">Correta</span>':'<span class="pill">&nbsp;</span>'} ${esc(o)}</div>`).join('')}</div>
+  ${m.quiz.length?`<p style="margin-top:.4rem"><span class="pill">Prova elaborada por: ${autoresProva(m).map(esc).join(', ')}</span> <span class="pill">Professor(a) da matéria: ${esc(profNome(m.prof)||'não definido')}</span></p>`:''}
+  ${m.quiz.length?m.quiz.map((q,i)=>`<div style="padding:.8rem 0;border-top:1px solid var(--line)"><b>${i+1}. ${esc(q.q)}</b><div class="muted" style="font-size:.85rem;margin-top:.2rem">Criada por <b style="color:var(--fg)">${esc(autorDe(q))}</b>${q.em?' em '+dataBR(q.em):''}${q.edit?' · última edição: '+esc(q.edit.nome)+' em '+dataBR(q.edit.em):''}</div><div style="margin:.4rem 0">${q.o.map((o,j)=>`<div>${j===q.c?'<span class="pill ok">Correta</span>':'<span class="pill">&nbsp;</span>'} ${esc(o)}</div>`).join('')}</div>
    <div class="row" style="gap:.4rem"><button class="btn ghost sm" data-a="editpq" data-i="${i}">Editar</button><button class="btn ghost sm" data-a="movepq" data-i="${i}" data-d="-1" ${i===0?'disabled':''} aria-label="Subir">↑</button><button class="btn ghost sm" data-a="movepq" data-i="${i}" data-d="1" ${i===m.quiz.length-1?'disabled':''} aria-label="Descer">↓</button><button class="btn ghost sm" data-a="delpq" data-i="${i}">Remover</button></div></div>`).join(''):'<p style="margin-top:.8rem">Nenhuma pergunta cadastrada nesta matéria.</p>'}</div>
   <div class="card tbl" style="margin-top:1rem"><h3>Resultados dos alunos</h3><p class="muted" style="margin-bottom:.6rem">${feitos.length} de ${al.length} aluno(s) fizeram a prova${feitos.length?` · média das melhores notas ${media} · ${aprov} aprovado(s)`:''}</p>
   <table style="min-width:420px"><thead><tr><th>Aluno</th><th>Tentativas</th><th>Melhor nota</th><th>Situação</th></tr></thead><tbody>${por.length?por.map(x=>`<tr><td>${esc(x.a.nome)}</td><td>${x.t}</td><td>${x.best===null?'-':x.best}</td><td>${x.best===null?'<span class="pill">Não fez</span>':x.best>=min?'<span class="pill ok">Aprovado</span>':'<span class="pill bad">Reprovado</span>'}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">Nenhum aluno neste curso.</td></tr>'}</tbody></table></div></div>
@@ -1517,8 +1525,9 @@ document.addEventListener('click',e=>{
  else if(a==='savepq'){const P=S.pf,m=curMat();
   if(!P.q.trim()){S.err='Escreva o enunciado da pergunta.';return render()}
   if(P.o.some(o=>!o.trim())){S.err='Preencha todas as alternativas ou remova as vazias.';return render()}
-  const q={q:P.q.trim(),o:P.o.map(o=>o.trim()),c:+P.c};
-  if(P.edit!==null)m.quiz[P.edit]=q;else m.quiz.push(q);
+  const q={q:P.q.trim(),o:P.o.map(o=>o.trim()),c:+P.c},au=me(),agora=new Date().toISOString();
+  if(P.edit!==null){const old=m.quiz[P.edit]||{};if(old.autor)q.autor=old.autor;if(old.em)q.em=old.em;q.edit={nome:au.nome,papel:au.role,em:agora};m.quiz[P.edit]=q}
+  else{q.autor={id:au.id,nome:au.nome,papel:au.role==='professor'?'professor':'diretoria'};q.em=agora;m.quiz.push(q)}
   S.pf=blankPf();S.err='';save();render();toast('Pergunta salva')}
  else if(a==='verbol'){S.bl=t.dataset.id;render();const el=document.getElementById('boletim');if(el)el.scrollIntoView({behavior:'smooth'})}
  else if(a==='salvarobs'){DB.obs[t.dataset.id]=document.getElementById('bl-obs').value.trim();save();render();toast('Observação salva')}
@@ -1531,7 +1540,7 @@ document.addEventListener('click',e=>{
  else if(a==='qopen'){S.qc=S.qc===t.dataset.id?null:t.dataset.id;render()}
  else if(a==='addq'){const Q2=S.qf,c=DB.cursos.find(x=>x.id===t.dataset.id),m=c.materias.find(x=>x.id===Q2.mat);
   if(!m)return toast('Escolha a matéria');if(!Q2.q.trim()||Q2.o.some(o=>!o.trim()))return toast('Preencha a pergunta e as 3 alternativas');
-  m.quiz.push(Q(Q2.q.trim(),Q2.o.map(o=>o.trim()),+Q2.c));save();S.qf={mat:Q2.mat,q:'',o:['','',''],c:0};render();toast('Pergunta adicionada')}
+  {const au=me(),q=Q(Q2.q.trim(),Q2.o.map(o=>o.trim()),+Q2.c);q.autor={id:au.id,nome:au.nome,papel:au.role==='professor'?'professor':'diretoria'};q.em=new Date().toISOString();m.quiz.push(q)}save();S.qf={mat:Q2.mat,q:'',o:['','',''],c:0};render();toast('Pergunta adicionada')}
  else if(a==='delq'){const m=DB.cursos.flatMap(c=>c.materias).find(x=>x.id===t.dataset.m);m.quiz.splice(+t.dataset.i,1);save();render()}
  else if(a==='delu'){DB.users=DB.users.filter(x=>x.id!==t.dataset.id);save();render()}
  else if(a==='salvarcfg'){DB.cfg.taxaAssoc=Math.max(0,parseFloat(document.getElementById('c-assoc').value)||0);DB.cfg.taxaManut=Math.max(0,parseFloat(document.getElementById('c-man').value)||0);save();toast('Valores salvos')}

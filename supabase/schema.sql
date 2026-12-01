@@ -86,6 +86,22 @@ create table matriculas (
 );
 create unique index uma_matricula_vigente on matriculas(aluno_id) where encerrada_em is null;
 
+
+-- Provas: cada pergunta registra qual professor (ou a diretoria) a criou
+create table questoes (
+  id uuid primary key default gen_random_uuid(),
+  materia_id uuid not null references materias(id) on delete cascade,
+  enunciado text not null,
+  alternativas text[] not null check (array_length(alternativas,1) between 2 and 5),
+  correta int not null,
+  ordem int not null default 0,
+  autor_id uuid references perfis(id),          -- quem criou (professor ou diretoria)
+  criada_em timestamptz not null default now(),
+  editada_por uuid references perfis(id),
+  editada_em timestamptz
+);
+create index on questoes(materia_id, ordem);
+
 create table presencas (
   matricula_id uuid references matriculas(id) on delete cascade,
   aula_id uuid references aulas(id) on delete cascade,
@@ -166,6 +182,7 @@ alter table curriculos enable row level security;
 alter table envios_curriculo enable row level security;
 alter table pagamentos enable row level security;
 alter table matriculas enable row level security;
+alter table questoes enable row level security;
 
 create index on alunos(regiao, uf);
 create index on empresas(regiao, uf);
@@ -182,3 +199,6 @@ create policy envio_aluno_le on envios_curriculo for select using (aluno_id = au
 create policy pag_empresa on pagamentos for select using (empresa_id = auth.uid() or papel_atual() = 'diretoria');
 create policy pag_diretoria on pagamentos for all using (papel_atual() = 'diretoria');
 create policy mat_aluno on matriculas for select using (aluno_id = auth.uid() or papel_atual() in ('diretoria','professor'));
+
+create policy q_prof_dir on questoes for all using (papel_atual() = 'diretoria' or (papel_atual() = 'professor' and exists (select 1 from materias m where m.id = materia_id and m.professor_id = auth.uid())));
+-- Alunos fazem a prova por uma função segura (a ser criada no backend), para nunca receberem o gabarito.
